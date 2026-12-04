@@ -425,15 +425,16 @@ function addNPC(name, x, z, cloth, hair, beard, talk){
   npcs.push({name, x, z, g, talk});
 }
 
-/* ================= ГЕРОИНЯ — магичка Лира ================= */
+/* ================= ГЕРОИНЯ — аниме-магичка Лира ================= */
 const playerG = new THREE.Group();
 const skinM = flat(0xf6d3b3), robeM = flat(0x6a4fd8), robeD = flat(0x4a36a8), trimM = flat(0xffd76a);
-const hairMCol = flat(0x8a4a2a);
+const hairCol = flat(0x8a4a2a), hairDark = flat(0x6e3820);
 const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.3, 4, 6), skinM);
 const legR = legL.clone();
 const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), robeM);
 const armR = new THREE.Group();
 let swordPivot;
+let bangL = null, bangR = null; // пряди чёлки для покачивания
 const weaponMeshes = {};
 {
   /* юбка-мантия */
@@ -448,24 +449,96 @@ const weaponMeshes = {};
   const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09),
     new THREE.MeshStandardMaterial({color:0x7de8ff, emissive:0x1a8ab0, emissiveIntensity:1.5, flatShading:true}));
   chestGem.position.set(0, 1.32, 0.26);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), skinM);
-  head.position.y = 1.82; head.castShadow = true;
-  /* причёска: шапочка волос + длинные пряди + хвост */
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.275, 12, 10, 0, Math.PI*2, 0, Math.PI*0.58), hairMCol);
-  hairCap.position.y = 1.85;
-  const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.09, 0.75, 8), hairMCol);
-  hairBack.position.set(0, 1.42, -0.18); hairBack.rotation.x = -0.15;
-  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.55, 4, 6), hairMCol);
-  tail.position.set(0.1, 1.15, -0.3); tail.rotation.set(0.35, 0, -0.25);
-  const scrunchie = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.02, 6, 10), trimM);
-  scrunchie.position.set(0.09, 1.45, -0.28); scrunchie.rotation.x = 0.4;
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), new THREE.MeshBasicMaterial({color:0x27354a}));
-  eyeL.position.set(-0.1, 1.85, 0.22);
-  const eyeR = eyeL.clone(); eyeR.position.x = 0.1;
-  const blushM = new THREE.MeshBasicMaterial({color:0xf2a08a, transparent:true, opacity:0.55});
-  const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), blushM);
-  blushL.scale.set(1, 0.6, 0.5); blushL.position.set(-0.17, 1.76, 0.2);
-  const blushR = blushL.clone(); blushR.position.x = 0.17;
+
+  /* голова в аниме-пропорциях: чуть крупнее */
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 12), skinM);
+  head.scale.set(0.94, 1.02, 0.92);
+  head.position.y = 1.84; head.castShadow = true;
+
+  /* --- АНИМЕ-ГЛАЗА: большие, с радужкой, зрачком и бликами --- */
+  const eyeW = new THREE.MeshBasicMaterial({color:0xffffff});
+  const irisM = new THREE.MeshBasicMaterial({color:0x7a4fd8});
+  const pupilM = new THREE.MeshBasicMaterial({color:0x1a1030});
+  const lashM = new THREE.MeshBasicMaterial({color:0x3a2014});
+  function makeEye(sx){
+    const eye = new THREE.Group();
+    /* белок — сплюснутая сфера, чуть выступает из головы */
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), eyeW);
+    white.scale.set(1, 1.25, 0.45);
+    /* радужка */
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), irisM);
+    iris.scale.set(1, 1.2, 0.4); iris.position.z = 0.028;
+    /* зрачок */
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), pupilM);
+    pupil.scale.set(1, 1.15, 0.4); pupil.position.z = 0.052;
+    /* блики — оживляют взгляд */
+    const hi1 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), eyeW);
+    hi1.position.set(0.024, 0.03, 0.062);
+    const hi2 = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 5), eyeW);
+    hi2.position.set(-0.026, -0.026, 0.062);
+    /* верхняя ресница — тёмная дуга */
+    const lash = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.014, 5, 12, Math.PI), lashM);
+    lash.rotation.z = 0;
+    eye.add(white, iris, pupil, hi1, hi2, lash);
+    eye.position.set(sx, 1.85, 0.235);
+    eye.rotation.y = sx > 0 ? 0.16 : -0.16;
+    return eye;
+  }
+  const eyeL = makeEye(-0.105);
+  const eyeR = makeEye(0.105);
+
+  /* брови — тонкие и аккуратные */
+  const browM = flat(0x6e3820);
+  const browL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.02), browM);
+  browL.position.set(-0.105, 1.975, 0.245); browL.rotation.z = -0.15;
+  const browR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.02), browM);
+  browR.position.set(0.105, 1.975, 0.245); browR.rotation.z = 0.15;
+
+  /* носик — крошечная точка */
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), flat(0xe8b59a));
+  nose.position.set(0, 1.8, 0.272);
+
+  /* мягкая улыбка — тонкая дуга */
+  const smileM = new THREE.MeshBasicMaterial({color:0x9e4a52});
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.009, 5, 12, Math.PI), smileM);
+  smile.position.set(0, 1.735, 0.262);
+  smile.rotation.z = Math.PI; /* дуга улыбкой вниз-вверх */
+
+  /* румянец */
+  const blushM = new THREE.MeshBasicMaterial({color:0xf2a08a, transparent:true, opacity:0.5});
+  const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 5), blushM);
+  blushL.scale.set(1, 0.55, 0.4); blushL.position.set(-0.185, 1.775, 0.21);
+  const blushR = blushL.clone(); blushR.position.x = 0.185;
+
+  /* --- ВОЛОСЫ: шапочка, чёлка из прядей, длинные пряди у лица, хвост --- */
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.305, 14, 12, 0, Math.PI*2, 0, Math.PI*0.6), hairCol);
+  hairCap.position.y = 1.87;
+  const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.1, 0.8, 8), hairCol);
+  hairBack.position.set(0, 1.44, -0.2); hairBack.rotation.x = -0.15;
+  /* чёлка: пять прядей разной длины */
+  function bang(x, len, tilt){
+    const b = new THREE.Mesh(new THREE.ConeGeometry(0.052, len, 5), hairCol);
+    b.rotation.x = Math.PI; /* остриём вниз */
+    b.position.set(x, 1.98 - len*0.5, 0.235);
+    b.rotation.z = tilt;
+    return b;
+  }
+  bangL = bang(-0.16, 0.34, 0.22);
+  bangR = bang(0.16, 0.34, -0.22);
+  const bangC1 = bang(-0.06, 0.26, 0.08);
+  const bangC2 = bang(0.06, 0.24, -0.08);
+  const bangC3 = bang(0, 0.3, 0);
+  /* боковые пряди, обрамляют лицо */
+  const sideL = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 4, 6), hairCol);
+  sideL.position.set(-0.255, 1.6, 0.12); sideL.rotation.z = 0.12;
+  const sideR = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 4, 6), hairCol);
+  sideR.position.set(0.255, 1.6, 0.12); sideR.rotation.z = -0.12;
+  /* высокий хвост на резинке */
+  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.6, 4, 6), hairCol);
+  tail.position.set(0.08, 1.2, -0.32); tail.rotation.set(0.4, 0, -0.28);
+  const scrunchie = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 6, 10), trimM);
+  scrunchie.position.set(0.075, 1.5, -0.3); scrunchie.rotation.x = 0.45;
+
   legL.position.set(-0.14, 0.28, 0); legR.position.set(0.14, 0.28, 0);
   armL.position.set(-0.42, 1.48, 0); armL.rotation.z = 0.2;
 
@@ -473,7 +546,6 @@ const weaponMeshes = {};
   armMesh.position.y = -0.3;
   swordPivot = new THREE.Group(); swordPivot.position.y = -0.55;
 
-  /* оружие: клинок направлен ВВЕРХ от рукояти */
   { // меч
     const g = new THREE.Group();
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.0, 0.02),
@@ -498,21 +570,21 @@ const weaponMeshes = {};
     g.add(blade, guard, grip);
     weaponMeshes.dagger = g;
   }
-  { // топор: лезвие сверху
+  { // топор
     const g = new THREE.Group();
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 6), woodD);
     handle.position.y = 0.5; handle.castShadow = true;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.06), flat(0x9aa2ad));
-    head.position.set(0.17, 0.98, 0);
+    const headA = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.06), flat(0x9aa2ad));
+    headA.position.set(0.17, 0.98, 0);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.08),
       new THREE.MeshStandardMaterial({color:0xe8eef4, metalness:0.7, roughness:0.3}));
     edge.position.set(0.36, 0.98, 0);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10), trimM);
     ring.position.set(0, 0.82, 0);
-    g.add(handle, head, edge, ring);
+    g.add(handle, headA, edge, ring);
     weaponMeshes.axe = g;
   }
-  { // посох: сфера наверху
+  { // посох
     const g = new THREE.Group();
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.25, 6), woodD);
     shaft.position.y = 0.55; shaft.castShadow = true;
@@ -529,8 +601,11 @@ const weaponMeshes = {};
   swordPivot.add(weaponMeshes.sword, weaponMeshes.dagger, weaponMeshes.axe, weaponMeshes.staff);
   armR.position.set(0.42, 1.5, 0);
   armR.add(armMesh, swordPivot);
-  playerG.add(skirt, hem, torso, belt, chestGem, head, hairCap, hairBack, tail, scrunchie,
-              eyeL, eyeR, blushL, blushR, legL, legR, armL, armR);
+
+  playerG.add(skirt, hem, torso, belt, chestGem,
+              head, eyeL, eyeR, browL, browR, nose, smile, blushL, blushR,
+              hairCap, hairBack, bangL, bangR, bangC1, bangC2, bangC3, sideL, sideR, tail, scrunchie,
+              legL, legR, armL, armR);
   scene.add(playerG);
 }
 const player = {
@@ -1348,6 +1423,12 @@ function updatePlayer(dt){
   legL.rotation.x =  sw*0.7; legR.rotation.x = -sw*0.7;
   armL.rotation.x = -sw*0.5;
   if(player.atkT <= 0) armR.rotation.x = sw*0.5;
+  /* чёлка слегка колышется */
+  if(bangL){
+    const sway = Math.sin(player.walkT*0.7)*0.08;
+    bangL.rotation.z = 0.22 + sway;
+    bangR.rotation.z = -0.22 - sway;
+  }
 
   if(player.atkCd > 0) player.atkCd -= dt;
 
@@ -1357,39 +1438,31 @@ function updatePlayer(dt){
     const kind = WEAPONS[player.weapon].kind;
 
     if(kind === 'thrust'){
-      /* МЕЧ — укол из положения «клинок вверх»: оружие ложится вперёд */
       const th = Math.sin(p*Math.PI);
       swordPivot.rotation.x = 1.1*th;
       swordPivot.position.z = 0.55*th;
       armR.rotation.x = 1.0*th;
       if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
     } else if(kind === 'chop'){
-      /* ТОПОР — заводится за спину (клинок вверх), затем рубит сверху */
       const chopP = p < 0.4 ? 0 : (p - 0.4)/0.6;
       const e = chopP*chopP*(3 - 2*chopP);
       swordPivot.rotation.x = lerp(-2.3, 1.2, e);
       armR.rotation.x = lerp(-1.6, 0.7, e);
       if(!player.hitDone && chopP > 0.45){ player.hitDone = true; doHit(); }
     } else if(kind === 'cast'){
-      /* ПОСОХ — поднимается вертикально над головой */
       const th = Math.sin(p*Math.PI);
       swordPivot.rotation.x = 0;
       armR.rotation.x = -2.4*th;
       if(!player.hitDone && p > 0.25){ player.hitDone = true; castFireball(); }
     } else {
-      /* КИНЖАЛ — быстрый слэш */
       swordPivot.rotation.x = Math.sin(p*Math.PI)*2.3;
       armR.rotation.x = Math.sin(p*Math.PI)*1.2;
       if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
     }
   } else {
-    /* боевая стойка: оружие всегда смотрит вверх */
     swordPivot.rotation.x = lerp(swordPivot.rotation.x, 0, 10*dt);
     swordPivot.position.z = lerp(swordPivot.position.z, 0, 10*dt);
   }
-
-  /* хвост покачивается при ходьбе */
-  playerG.children.forEach(()=>{});
 
   if(player.invuln > 0){
     player.invuln -= dt;
