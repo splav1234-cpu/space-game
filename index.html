@@ -84,6 +84,19 @@
   #card p{color:#cfe0f5;font-size:14px;line-height:1.55;margin:6px 0}
   #card button{margin-top:14px;padding:11px 34px;font-size:16px;font-family:inherit;color:#1b1206;
     background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:10px;cursor:pointer;font-weight:bold}
+  /* диалог с NPC */
+  #dlg{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;
+    background:rgba(4,8,18,.45);pointer-events:auto;z-index:6;
+    padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  #dlgCard{max-width:520px;width:90vw;padding:18px 22px;background:rgba(16,22,38,.96);
+    border:1px solid rgba(255,215,106,.45);border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.6)}
+  #dlgName{font-size:18px;color:#ffd76a;margin-bottom:6px;font-weight:bold}
+  #dlgText{color:#cfe0f5;font-size:14.5px;line-height:1.55;min-height:44px}
+  #dlgBtns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+  #dlgBtns button{padding:9px 20px;font-size:14.5px;font-family:inherit;color:#1b1206;
+    background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:9px;cursor:pointer;font-weight:bold}
+  #dlgBtns button.sec{background:rgba(255,255,255,.16);color:#e8eef7}
+  #dlgBtns button:disabled{background:rgba(255,255,255,.2);color:#777;cursor:default}
 </style>
 </head>
 <body>
@@ -108,6 +121,9 @@
   <div id="flash"></div>
   <div id="pops"></div>
   <div id="overlay"><div id="card"></div></div>
+  <div id="dlg"><div id="dlgCard">
+    <div id="dlgName"></div><div id="dlgText"></div><div id="dlgBtns"></div>
+  </div></div>
 </div>
 
 <script type="importmap">
@@ -164,9 +180,12 @@ const dist2D = (ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
 
 /* ================= ОРУЖИЕ ================= */
 const WEAPONS = {
-  sword:  { name:'Меч',    dmg:12, cd:0.5,  anim:0.35, range:2.9, spd:'средний',  desc:'Надёжный клинок деревенского кузнеца' },
-  dagger: { name:'Кинжал', dmg:8,  cd:0.28, anim:0.22, range:2.4, spd:'быстрый',  desc:'Мал, да колет: бьёт часто и вблизи' },
-  axe:    { name:'Топор',  dmg:20, cd:0.95, anim:0.5,  range:3.3, spd:'медленный', desc:'Тяжёл, но сносит половину слизи за раз' }
+  sword:  { name:'Меч',    dmg:12, cd:0.42, anim:0.30, range:2.9, spd:'средний',  kind:'thrust',
+            desc:'Протыкающий укол: выпад вперёд' },
+  dagger: { name:'Кинжал', dmg:8,  cd:0.28, anim:0.22, range:2.4, spd:'быстрый',  kind:'slash',
+            desc:'Мал, да колет: бьёт часто и вблизи' },
+  axe:    { name:'Топор',  dmg:20, cd:0.95, anim:0.55, range:4.2, spd:'медленный', kind:'chop',
+            desc:'Замах и сокрушительный рубящий удар' }
 };
 
 /* ================= МИР ================= */
@@ -350,6 +369,38 @@ const axePick = new THREE.Group();
   scene.add(axePick);
 }
 
+/* ================= NPC ================= */
+const npcs = []; // {name, x, z, g, ry, talk()}
+function buildNPC(cloth, hair, beard){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.55, 4, 10), flat(cloth));
+  body.position.y = 1.05; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), flat(0xf2c9a0));
+  head.position.y = 1.75; head.castShadow = true;
+  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.285, 12, 10, 0, Math.PI*2, 0, Math.PI*0.55), flat(hair));
+  hairM.position.y = 1.78;
+  const eyeM = new THREE.MeshBasicMaterial({color:0x222222});
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), eyeM); eyeL.position.set(-0.1, 1.78, 0.24);
+  const eyeR = eyeL.clone(); eyeR.position.x = 0.1;
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), flat(cloth));
+  armL.position.set(-0.42, 1.4, 0); armL.rotation.z = 0.25;
+  const armR = armL.clone(); armR.position.x = 0.42; armR.rotation.z = -0.25;
+  g.add(body, head, hairM, eyeL, eyeR, armL, armR);
+  if(beard){
+    const b = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 6), flat(beard));
+    b.position.set(0, 1.58, 0.16); b.rotation.x = Math.PI; g.add(b);
+  }
+  return g;
+}
+function addNPC(name, x, z, cloth, hair, beard, talk){
+  const g = buildNPC(cloth, hair, beard);
+  g.position.set(x, heightAt(x,z), z);
+  scene.add(g);
+  obstacles.push({x, z, r:0.55});
+  npcs.push({name, x, z, g, talk});
+}
+let elder = null, healer = null;
+
 /* ================= ГЕРОЙ ================= */
 const playerG = new THREE.Group();
 const skinM = flat(0xf2c9a0), tunicM = flat(0x3a6fd8), pantsM = flat(0x2c3a5e);
@@ -460,7 +511,8 @@ const overlayEl=$('overlay'), cardEl=$('card'), msgEl=$('msg'), hintEl=$('hint')
       hpFill=$('hpfill'), hpText=$('hptext'), xpFill=$('xpfill'), lvlEl=$('lvl'),
       bossbarEl=$('bossbar'), bossFill=$('bossfill'), flashEl=$('flash'), popsEl=$('pops'),
       btnAtk=$('btnAtk'), btnAct=$('btnAct'), keysEl=$('keys'),
-      invBtn=$('invBtn'), invPanel=$('invPanel'), invList=$('invList'), invClose=$('invClose');
+      invBtn=$('invBtn'), invPanel=$('invPanel'), invList=$('invList'), invClose=$('invClose'),
+      dlgEl=$('dlg'), dlgName=$('dlgName'), dlgText=$('dlgText'), dlgBtns=$('dlgBtns');
 
 keysEl.innerHTML = isTouch ? '' : 'WASD — ходьба · мышь — камера · клик/пробел — удар · E — действие · I — инвентарь · 1/2/3 — оружие';
 
@@ -525,61 +577,102 @@ invBtn.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation()
 invClose.addEventListener('click', ()=>toggleInv(false));
 invClose.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); toggleInv(false); }, {passive:false});
 
+/* ---------- диалоги с NPC ---------- */
+function showDialog(name, html, buttons){
+  dlgName.textContent = name;
+  dlgText.innerHTML = html;
+  dlgBtns.innerHTML = '';
+  buttons.forEach(b=>{
+    const btn = document.createElement('button');
+    btn.textContent = b.label;
+    if(b.sec) btn.className = 'sec';
+    if(b.disabled) btn.disabled = true;
+    const go = ()=>{ ensureAudio(); dlgEl.style.display='none'; if(gameState==='dialog') gameState='play'; if(b.cb) b.cb(); };
+    btn.onclick = go;
+    btn.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); go(); }, {passive:false});
+    dlgBtns.appendChild(btn);
+  });
+  gameState = 'dialog';
+  dlgEl.style.display = 'flex';
+  sfx(300, 500, 0.1, 'sine', 0.08);
+}
+
 /* ================= КВЕСТЫ ================= */
 const QUESTS = [
-  { type:'kill', target:'slime', need:5,
-    make:h=>'Истребите слизней в долине ('+Math.min(h,5)+'/5)',
+  { target:'slime', need:5,
+    offer:'Слизни расплодились в долине. Уничтожь пятерых — и деревня сможет выйти из домов.',
+    text:'Истребите слизней в долине',
     done:'Слизни усмирены',
     reward(){ gainXp(30); } },
-  { type:'collect', need:4,
-    make:h=>'Соберите светящиеся осколки ('+Math.min(h,4)+'/4)',
+  { target:null, need:4, collect:true,
+    offer:'Древние осколки насыщены силой. Найди четыре светящихся кристалла в долине — они пригодятся знахарке.',
+    text:'Соберите светящиеся осколки',
     done:'Осколки собраны',
     reward(){ player.maxHp += 20; player.hp = player.maxHp; updateHud(); } },
-  { type:'kill', target:'wolf', need:4,
-    make:h=>'Отбейтесь от стаи: убейте волков ('+Math.min(h,4)+'/4)',
+  { target:'wolf', need:4,
+    offer:'Волки осмелели и режут скот. Разбей стаю — четверо серых голов должно пасть.',
+    text:'Отбейтесь от стаи: убейте волков',
     done:'Стая разбита',
     reward(){ gainXp(60); } },
-  { type:'kill', target:'golem', need:1,
-    make:()=>'Одолейте Каменного Голема на тракте к руинам',
+  { target:'golem', need:1,
+    offer:'На тракте к руинам проснулся Каменный Голем. Без него к Королю Слизней не пройти.',
+    text:'Одолейте Каменного Голема на тракте к руинам',
     done:'Голем повержен',
     reward(){ player.dmgBonus += 5; updateHud(); } },
-  { type:'kill', target:'boss', need:1,
-    make:()=>'Победите Короля Слизней у древних руин',
+  { target:'boss', need:1, final:true,
+    offer:'Всё сложилось. Король Слизней гнездится у древних руин — победи его, и долина будет свободна.',
+    text:'Победите Короля Слизней у древних руин',
     done:'Король Слизней повержен',
     reward(){} }
 ];
-let questIdx = 0;
+let questIdx = 0, questActive = false, questReady = false;
 const killCounts = { slime:0, wolf:0, skeleton:0, golem:0, boss:0 };
 let shardCount = 0;
+/* побочный квест знахарки */
+let sideState = 0, sideKills = 0, healReadyAt = 0;
 
 function questHave(){
   const q = QUESTS[questIdx];
   if(!q) return 0;
-  return q.type==='collect' ? shardCount : (killCounts[q.target]||0);
+  return q.collect ? shardCount : (killCounts[q.target]||0);
 }
 function updateQuest(){
   let html = '';
-  for(let i=0;i<QUESTS.length;i++){
-    if(i < questIdx) html += '<div style="opacity:.55">✓ '+QUESTS[i].done+'</div>';
-    else if(i === questIdx) html += '<b>Задание:</b> '+QUESTS[i].make(questHave());
-    else break;
-  }
-  if(questIdx >= QUESTS.length) html += '<b>Все задания выполнены!</b> Долина свободна';
+  for(let i=0;i<questIdx;i++) html += '<div style="opacity:.55">✓ '+QUESTS[i].done+'</div>';
+  if(questIdx < QUESTS.length){
+    if(!questActive) html += '<b>Задание:</b> поговорите со Старейшиной в деревне';
+    else {
+      const h = questHave();
+      html += '<b>Задание:</b> '+QUESTS[questIdx].text+' ('+Math.min(h, QUESTS[questIdx].need)+'/'+QUESTS[questIdx].need+')';
+      if(questReady) html += '<br><span style="color:#7dff8a">Готово! Вернитесь к Старейшине</span>';
+    }
+  } else html += '<b>Все задания выполнены!</b> Долина свободна';
+  if(sideState===1) html += '<br><span style="opacity:.85">Побочное (Мила): скелеты ('+Math.min(sideKills,3)+'/3)</span>';
+  else if(sideState===2) html += '<br><span style="color:#7dff8a">Побочное готово — вернитесь к Миле</span>';
   $('quest').innerHTML = html;
+}
+function checkQuestProgress(){
+  if(!questActive || questReady) return;
+  const q = QUESTS[questIdx];
+  if(questHave() >= q.need){
+    questReady = true;
+    msg('Задание выполнено! Вернитесь к Старейшине', 4000);
+    sfx(520, 1040, 0.4, 'triangle', 0.2);
+  }
+  updateQuest();
+}
+function acceptQuest(){
+  questActive = true; questReady = false;
+  updateQuest();
+  checkQuestProgress(); // если счётчики уже набиты до принятия
 }
 function completeQuest(){
   const q = QUESTS[questIdx];
-  if(!q) return;
   msg('✅ '+q.done, 4000);
   sfx(520, 1040, 0.4, 'triangle', 0.2);
   if(q.reward) q.reward();
-  questIdx++;
+  questIdx++; questActive = false; questReady = false;
   updateQuest();
-  checkAuto();
-}
-function checkAuto(){
-  const q = QUESTS[questIdx];
-  if(q && questHave() >= q.need) completeQuest();
 }
 
 /* ================= ВРАГИ ================= */
@@ -619,9 +712,8 @@ function buildWolf(){
   tail.position.set(0, 0.62, -0.55); tail.rotation.x = -Math.PI/2 + 0.5;
   const legG = new THREE.BoxGeometry(0.09, 0.35, 0.09);
   const legM = flat(0x6e747e);
-  const legs = [];
   for(const [lx,lz] of [[-0.16,0.28],[0.16,0.28],[-0.16,-0.28],[0.16,-0.28]]){
-    const l = new THREE.Mesh(legG, legM); l.position.set(lx, 0.18, lz); legs.push(l); g.add(l);
+    const l = new THREE.Mesh(legG, legM); l.position.set(lx, 0.18, lz); g.add(l);
   }
   g.add(body, head, snout, ear1, ear2, eye1, eye2, tail);
   return {g, body, baseY:0.55};
@@ -801,16 +893,22 @@ function killEnemy(e){
   e.dead = true; e.deathT = 0.3;
   gainXp(e.xp);
   killCounts[e.type] = (killCounts[e.type]||0)+1;
+  if(e.type==='skeleton' && sideState===1){
+    sideKills++;
+    if(sideKills >= 3){ sideState = 2; msg('Побочное задание готово! Вернитесь к знахарке Миле', 4000); }
+    updateQuest();
+  }
   const n = e.type==='boss' ? 8 : e.type==='golem' ? 5 : 1 + (Math.random()<0.4 ? 1 : 0);
   for(let i=0;i<n;i++) dropLoot(e.x+rand(-0.6,0.6), e.z+rand(-0.6,0.6), 'coin');
   if(Math.random()<0.25) dropLoot(e.x+rand(-0.5,0.5), e.z+rand(-0.5,0.5), 'heart');
   sfx(300, 50, 0.3, 'sine', 0.2);
   if(e.type==='boss') bossDefeated();
-  else { updateQuest(); checkAuto(); }
+  else checkQuestProgress();
 }
 function bossDefeated(){
-  questIdx = Math.max(questIdx, 4);
-  completeQuest();
+  /* финальный квест завершается сразу, без возврата */
+  if(questIdx===4){ questIdx = 5; questActive = false; questReady = false; }
+  updateQuest();
   bossbarEl.style.display = 'none';
   msg('Король Слизней повержен! Долина спасена!', 5000);
   burst(new THREE.Vector3(bossRef.x, bossRef.g.position.y+2, bossRef.z), 0xd06aff, 26, 8);
@@ -914,6 +1012,78 @@ function shockwave(e, color=0xd06aff, dmg=16){
   sfx(90, 40, 0.5, 'sawtooth', 0.25);
 }
 
+/* ================= РЕПЛИКИ NPC ================= */
+function talkToElder(){
+  if(questIdx >= QUESTS.length){
+    showDialog('Старейшина Борин',
+      'Долина свободна, герой. Имя твоё будут помнить дольше, чем эти стены.<br><i>Все задания выполнены.</i>',
+      [{label:'До встречи'}]);
+    return;
+  }
+  const q = QUESTS[questIdx];
+  if(!questActive){
+    showDialog('Старейшина Борин', q.offer, [
+      {label:'Принимаю', cb:()=>{ acceptQuest(); msg('Новое задание принято', 2500); }},
+      {label:'Позже', sec:true}
+    ]);
+  } else if(questReady){
+    showDialog('Старейшина Борин',
+      'Славная работа! Держи заслуженную награду.',
+      [{label:'Получить награду', cb:()=>{
+        completeQuest();
+        if(questIdx < QUESTS.length){
+          const nq = QUESTS[questIdx];
+          showDialog('Старейшина Борин', nq.offer, [
+            {label:'Принимаю', cb:()=>{ acceptQuest(); msg('Новое задание принято', 2500); }},
+            {label:'Позже', sec:true}
+          ]);
+        }
+      }}]);
+  } else {
+    showDialog('Старейшина Борин',
+      q.text+' ('+Math.min(questHave(), q.need)+'/'+q.need+').<br>Возвращайся, когда закончишь.',
+      [{label:'Понял', sec:true}]);
+  }
+}
+function talkToHealer(){
+  if(sideState===0){
+    showDialog('Знахарка Мила',
+      'Мертвецы у руин пугают даже травы — они вянут. Изгони трёх скелетов, и я поделюсь силой долины.',
+      [
+        {label:'Принимаю', cb:()=>{ sideState=1; sideKills=0; updateQuest(); msg('Побочное задание принято', 2500); }},
+        {label:'Позже', sec:true}
+      ]);
+  } else if(sideState===1){
+    showDialog('Знахарка Мила',
+      'Скелетов изгнано: '+Math.min(sideKills,3)+'/3.<br>Травы ждут тишины.',
+      [{label:'Понял', sec:true}]);
+  } else if(sideState===2){
+    showDialog('Знахарка Мила',
+      'Тишина вернулась, травы ожили. Вот амулет стойкости — он навсегда укрепит твоё здоровье.',
+      [{label:'Принять амулет', cb:()=>{
+        sideState = 3;
+        player.maxHp += 20; player.hp = Math.min(player.maxHp, player.hp + 20);
+        gainXp(40);
+        updateQuest();
+        msg('Амулет стойкости: +20 к максимуму здоровья', 4000);
+      }}]);
+  } else {
+    const canHeal = player.hp < player.maxHp && Date.now() >= healReadyAt;
+    showDialog('Знахарка Мила',
+      canHeal ? 'Ты выглядишь потрёпанным. Садись — отпоим травяным отваром.'
+              : 'Силы долины ещё не восполнены. Загляни позже.',
+      canHeal
+        ? [{label:'Полечить', cb:()=>{
+             player.hp = player.maxHp; updateHud();
+             healReadyAt = Date.now() + 60000;
+             popText(new THREE.Vector3(player.x, playerG.position.y+2.2, player.z), 'Здоровье восстановлено', 'heal');
+             sfx(400, 900, 0.3, 'sine', 0.14);
+           }},
+           {label:'До встречи', sec:true}]
+        : [{label:'До встречи', sec:true}]);
+  }
+}
+
 /* ================= ВВОД ================= */
 const keys = {};
 addEventListener('keydown', e=>{
@@ -943,7 +1113,7 @@ function joyHide(){ stickBase.style.display = stickKnob.style.display = 'none'; 
 
 document.addEventListener('touchstart', e=>{
   ensureAudio();
-  if(overlayEl.contains(e.target) || invPanel.contains(e.target) || invBtn.contains(e.target)) return;
+  if(overlayEl.contains(e.target) || invPanel.contains(e.target) || invBtn.contains(e.target) || dlgEl.contains(e.target)) return;
   for(const t of e.changedTouches){
     if(t.clientX < innerWidth*0.45 && joyId===null){
       joyId = t.identifier; joyCX = t.clientX; joyCY = t.clientY;
@@ -986,7 +1156,7 @@ document.addEventListener('touchend', touchEnd, {passive:true});
 document.addEventListener('touchcancel', touchEnd, {passive:true});
 
 let mDown=false, mX=0, mY=0, mMoved=0;
-addEventListener('mousedown', e=>{ if(e.target.closest('.btn,#overlay,#invPanel,#invBtn')) return; ensureAudio(); mDown=true; mX=e.clientX; mY=e.clientY; mMoved=0; });
+addEventListener('mousedown', e=>{ if(e.target.closest('.btn,#overlay,#invPanel,#invBtn,#dlg')) return; ensureAudio(); mDown=true; mX=e.clientX; mY=e.clientY; mMoved=0; });
 addEventListener('mousemove', e=>{
   if(!mDown) return;
   camYaw   -= (e.clientX-mX)*0.006;
@@ -1004,9 +1174,23 @@ function doAttack(){
   if(gameState!=='play' || player.atkCd>0) return;
   const w = WEAPONS[player.weapon];
   player.atkCd = w.cd; player.atkDur = w.anim; player.atkT = w.anim; player.hitDone = false;
-  sfx(500, 200, 0.12, 'square', 0.1);
+  if(w.kind==='chop') sfx(140, 60, 0.3, 'sawtooth', 0.14);
+  else if(w.kind==='thrust') sfx(700, 250, 0.08, 'square', 0.09);
+  else sfx(500, 200, 0.12, 'square', 0.1);
+}
+
+function nearestNPC(){
+  let best = null, bd = 3.0;
+  for(const n of npcs){
+    const d = dist2D(player.x, player.z, n.x, n.z);
+    if(d < bd){ bd = d; best = n; }
+  }
+  return best;
 }
 function tryInteract(){
+  if(gameState!=='play') return;
+  const n = nearestNPC();
+  if(n){ n.talk(); return; }
   if(dist2D(player.x, player.z, chestX, chestZ) < 2.6) openChest();
 }
 btnAtk.addEventListener('touchstart', e=>{ e.preventDefault(); e.stopPropagation(); ensureAudio(); doAttack(); }, {passive:false});
@@ -1059,13 +1243,33 @@ function updatePlayer(dt){
   if(player.atkT <= 0) armR.rotation.x = sw*0.6;
 
   if(player.atkCd > 0) player.atkCd -= dt;
+
   if(player.atkT > 0){
     player.atkT -= dt;
     const p = 1 - Math.max(player.atkT, 0)/player.atkDur;
-    swordPivot.rotation.x = -Math.sin(p*Math.PI)*2.3;
-    armR.rotation.x = -Math.sin(p*Math.PI)*1.2;
-    if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
-  } else swordPivot.rotation.x = lerp(swordPivot.rotation.x, 0, 10*dt);
+    const kind = WEAPONS[player.weapon].kind;
+
+    if(kind === 'thrust'){
+      const th = Math.sin(p*Math.PI);
+      swordPivot.rotation.x = -0.95*th;
+      swordPivot.position.z = -0.8*th;
+      armR.rotation.x = -1.15*th;
+      if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
+    } else if(kind === 'chop'){
+      const chopP = p < 0.4 ? 0 : (p - 0.4)/0.6;
+      const e = chopP*chopP*(3 - 2*chopP);
+      swordPivot.rotation.x = lerp(-2.4, 1.0, e);
+      armR.rotation.x = lerp(-1.7, 0.6, e);
+      if(!player.hitDone && chopP > 0.45){ player.hitDone = true; doHit(); }
+    } else {
+      swordPivot.rotation.x = -Math.sin(p*Math.PI)*2.3;
+      armR.rotation.x = -Math.sin(p*Math.PI)*1.2;
+      if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
+    }
+  } else {
+    swordPivot.rotation.x = lerp(swordPivot.rotation.x, 0, 10*dt);
+    swordPivot.position.z = lerp(swordPivot.position.z, 0, 10*dt);
+  }
 
   if(player.invuln > 0){
     player.invuln -= dt;
@@ -1114,7 +1318,6 @@ function updateEnemies(dt){
     }
     if(e.atkCd > 0) e.atkCd -= dt;
 
-    /* способности элитных врагов */
     if(e.type==='boss' && e.aggro){
       e.abilCd -= dt;
       if(e.abilCd <= 0){ e.abilCd = 6; shockwave(e, 0xd06aff, 16); }
@@ -1135,7 +1338,6 @@ function updateEnemies(dt){
     e.bar.visible = e.aggro;
   }
 
-  /* респавн обычных мобов */
   respawnT -= dt;
   if(respawnT <= 0){
     respawnT = 12;
@@ -1175,7 +1377,6 @@ function updateItems(dt){
   }
   drops = drops.filter(d=>d.life > 0);
 
-  /* светящиеся осколки */
   for(const s of shards){
     if(s.taken) continue;
     s.m.rotation.y += dt*2;
@@ -1188,11 +1389,10 @@ function updateItems(dt){
       popText(s.m.position.clone(), '+осколок', 'xp');
       sfx(900, 1500, 0.15, 'triangle', 0.12);
       burst(s.m.position.clone(), 0x7de8ff, 10, 3);
-      updateQuest(); checkAuto();
+      checkQuestProgress();
     }
   }
 
-  /* подбор топора у руин */
   if(!axeTaken && dist2D(player.x, player.z, axeX, axeZ) < 1.6){
     axeTaken = true;
     scene.remove(axePick);
@@ -1215,10 +1415,15 @@ function updateItems(dt){
   }
   parts = parts.filter(p=>p.life > 0);
 
+  const now = performance.now();
   for(const t of torches){
-    const f = 1 + Math.sin(performance.now()/90 + t.ph)*0.25;
+    const f = 1 + Math.sin(now/90 + t.ph)*0.25;
     t.light.intensity = 10*f;
     t.flame.scale.y = f;
+  }
+  for(const n of npcs){
+    n.g.rotation.z = Math.sin(now/700 + n.x)*0.03;
+    n.g.rotation.y = Math.atan2(player.x - n.x, player.z - n.z);
   }
   if(chestOpen && chestLidT < 1){
     chestLidT = Math.min(1, chestLidT + dt*3);
@@ -1243,10 +1448,12 @@ function updateCamera(dt){
 }
 
 function updateHudFrame(){
-  const nearChest = dist2D(player.x, player.z, chestX, chestZ) < 2.6;
-  btnAct.style.display = nearChest && !chestOpen ? 'flex' : 'none';
+  const nearChest = dist2D(player.x, player.z, chestX, chestZ) < 2.6 && !chestOpen;
+  const nearNPC = gameState==='play' ? nearestNPC() : null;
+  btnAct.style.display = (nearChest || nearNPC) ? 'flex' : 'none';
   let h = '';
-  if(nearChest && !chestOpen) h = isTouch ? '✋ — открыть сундук' : 'E — открыть сундук';
+  if(nearNPC) h = isTouch ? '✋ — поговорить с: '+nearNPC.name : 'E — поговорить с: '+nearNPC.name;
+  else if(nearChest) h = isTouch ? '✋ — открыть сундук' : 'E — открыть сундук';
   else if(!axeTaken && dist2D(player.x, player.z, axeX, axeZ) < 6) h = 'Рядом лежит топор…';
   hintEl.textContent = h;
   if(flashT > 0){ flashT -= 0.05; flashEl.style.opacity = Math.max(0, flashT); }
@@ -1269,6 +1476,12 @@ function animate(){
     updatePlayer(dt);
     updateEnemies(dt);
     updateItems(dt);
+  } else if(gameState==='dialog'){
+    /* мир замирает на время разговора, но живёт визуально */
+    for(const t of torches){
+      const f = 1 + Math.sin(performance.now()/90 + t.ph)*0.25;
+      t.light.intensity = 10*f; t.flame.scale.y = f;
+    }
   }
   updateCamera(dt);
   updateHudFrame();
@@ -1285,20 +1498,26 @@ addEventListener('resize', ()=>{
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) clock.getDelta(); });
 
 /* ================= СТАРТ ================= */
+addNPC('Старейшина Борин', 2.4, -2.2, 0x6e4a8a, 0xd8d8d8, 0xe8e8e8, talkToElder);
+addNPC('Знахарка Мила', -3.2, 4.6, 0x3f7a5e, 0x7a4a28, null, talkToHealer);
+elder = npcs[0]; healer = npcs[1];
+
 initEnemies();
 placeShards();
 updateQuest();
 updateHud();
 equipWeapon('sword');
 showOverlay('Долина Осколков',
-  'Слизни, волки и мертвецы захватили долину. Выполняйте задания из панели справа сверху — они приведут к Королю Слизней.<br><br>'+
+  'Слизни, волки и мертвецы захватили долину.<br>'+
+  '<b>Поговорите со Старейшиной в деревне</b> — он выдаёт задания.<br>'+
+  'Знахарка Мила предложит побочное и поможет здоровьем.<br><br>'+
   (isTouch
-    ? '<b>Слева</b> — джойстик ходьбы, <b>справа</b> — поворот камеры.<br><b>⚔</b> — удар, <b>✋</b> — взаимодействие, <b>🎒</b> — инвентарь.'
+    ? '<b>Слева</b> — джойстик, <b>справа</b> — камера.<br><b>⚔</b> — удар, <b>✋</b> — действие, <b>🎒</b> — инвентарь.'
     : '<b>WASD</b> — ходьба, <b>мышь</b> — камера, <b>клик/пробел</b> — удар, <b>E</b> — действие, <b>I</b> — инвентарь, <b>1/2/3</b> — оружие.'),
   'В путь', ()=>{
     gameState = 'play';
     overlayEl.style.display = 'none';
-    msg('Осмотрись: твари уже поблизости…', 3500);
+    msg('Найдите Старейшину возле колодца', 4000);
   });
 </script>
 </body>
