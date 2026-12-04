@@ -14,12 +14,11 @@
 <canvas id="game"></canvas>
 <script>
 // ===================== НАСТРОЙКИ =====================
-const LANES = [-1, 0, 1];          // три полосы
-const LANE_W = 110;                // ширина полосы (в мировых единицах)
-const SPEED0 = 6;                  // стартовая скорость
-const ACCEL = 0.00035;             // ускорение со временем
-const JUMP_TIME = 26;              // длительность прыжка (кадры)
-const SPAWN_GAP = [28, 55];        // интервал появления препятствий (кадры)
+const LANE_W = 110;               // ширина полосы (мировые единицы)
+const SPEED0 = 5.5;               // стартовая скорость
+const ACCEL  = 0.00028;           // разгон
+const JUMP_TIME = 28;             // кадры прыжка
+const LANE_EASE = 0.3;            // скорость перестроения (0..1)
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -34,14 +33,13 @@ function resize(){
 window.addEventListener('resize', resize); resize();
 
 // ===================== ПЕРСПЕКТИВА =====================
-// z — расстояние до объекта (0 = у носа игрока), zFar — линия горизонта
 const Z_FAR = 2000;
-function proj(z){                    // возвращает масштаб и y на экране
-  const t = 1 - z / Z_FAR;           // 1 — близко, 0 — далеко
-  const s = 0.12 + 0.88 * t * t;     // масштаб (персп. сжатие)
+function proj(z){
+  const t = Math.max(0, 1 - z / Z_FAR);
+  const s = 0.12 + 0.88 * t * t;
   return { y: horizon + (groundY - horizon) * t * t, s };
 }
-function laneX(lane, s){ return W / 2 + lane * LANE_W * s; }
+function laneX(laneUnits, s){ return W/2 + laneUnits * LANE_W * s; }
 
 // ===================== СОСТОЯНИЕ =====================
 let state, player, obstacles, poops, particles, score, best, speed, zOffset, spawnCd, shake;
@@ -51,128 +49,123 @@ reset();
 
 function reset(){
   state = 'play';
-  player = { lane: 0, x: 0, z: 0, jumpT: 0, dead: false, tilt: 0 };
+  player = { lane: 0, x: 0, targetX: 0, jumpT: 0, tilt: 0 };
   obstacles = []; poops = []; particles = [];
-  score = 0; speed = SPEED0; zOffset = 0; spawnCd = 20; shake = 0;
+  score = 0; speed = SPEED0; zOffset = 0; spawnCd = 30; shake = 0;
 }
 
 // ===================== ГЕНЕРАЦИЯ =====================
 function spawnRow(){
   const r = Math.random();
-  // 0–1 свободных полос для препятствий + какашки на свободных местах
   const free = [];
-  if (r < 0.55) { // одно препятствие
-    const l = Math.floor(Math.random()*3);
+  if (r < 0.5){
+    const l = (Math.random()*3)|0;
     obstacles.push({ lane: l, z: Z_FAR, type: Math.random()<0.5 ? 'cone' : 'duck' });
-    free.push(...[0,1,2].filter(x=>x!==l));
-  } else if (r < 0.85) { // два препятствия
-    const l1 = Math.floor(Math.random()*3);
-    let l2 = Math.floor(Math.random()*3); if (l2===l1) l2=(l2+1)%3;
-    obstacles.push({ lane:l1, z:Z_FAR, type:'cone' }, { lane:l2, z:Z_FAR, type:'duck' });
-    free.push([0,1,2].find(x=>x!==l1&&x!==l2));
+    for (let i=0;i<3;i++) if (i!==l) free.push(i);
+  } else if (r < 0.8){
+    const l1=(Math.random()*3)|0; let l2=(Math.random()*3)|0; if(l2===l1)l2=(l2+1)%3;
+    obstacles.push({lane:l1,z:Z_FAR,type:'cone'},{lane:l2,z:Z_FAR,type:'duck'});
+    for (let i=0;i<3;i++) if (i!==l1&&i!==l2) free.push(i);
   } else { free.push(0,1,2); }
-  // дорожка из какашек на свободной полосе
   if (free.length){
-    const lane = free[Math.floor(Math.random()*free.length)];
-    const n = 3 + Math.floor(Math.random()*4);
+    const lane = free[(Math.random()*free.length)|0];
+    const n = 3 + (Math.random()*4|0);
     for (let i=0;i<n;i++) poops.push({ lane, z: Z_FAR + i*160 });
   }
 }
 
 // ===================== ВВОД =====================
+function doRestart(){ if (state==='over') reset(); }
+
 function move(dir){
-  if (state!=='play') { reset(); return; }
+  if (state!=='play') { doRestart(); return; }
   const nl = Math.max(-1, Math.min(1, player.lane + dir));
-  if (nl !== player.lane) { player.lane = nl; player.tilt = dir * 1; }
+  if (nl !== player.lane){
+    player.lane = nl;
+    player.tilt = dir * 1;
+  }
 }
 function jump(){
-  if (state!=='play') { reset(); return; }
+  if (state!=='play') { doRestart(); return; }
   if (player.jumpT <= 0) player.jumpT = JUMP_TIME;
 }
+
 addEventListener('keydown', e=>{
+  if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
   if (e.code==='ArrowLeft'  || e.code==='KeyA') move(-1);
-  if (e.code==='ArrowRight' || e.code==='KeyD') move(1);
-  if (e.code==='ArrowUp'    || e.code==='KeyW' || e.code==='Space') jump();
+  else if (e.code==='ArrowRight' || e.code==='KeyD') move(1);
+  else if (e.code==='ArrowUp' || e.code==='KeyW' || e.code==='Space') jump();
 });
-let tx0=null;
-addEventListener('touchstart', e=>{ tx0 = e.touches[0].clientX; }, {passive:true});
-addEventListener('touchend', e=>{
-  if (tx0===null) return;
-  const dx = e.changedTouches[0].clientX - tx0;
-  if (Math.abs(dx) > 30) move(dx > 0 ? 1 : -1); else jump();
-  tx0 = null;
+
+// Свайпы: реагируем уже во время движения пальца — контроль мгновенный
+let touchX = null, touchY = null, swiped = false;
+addEventListener('touchstart', e=>{
+  touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; swiped = false;
 }, {passive:true});
+addEventListener('touchmove', e=>{
+  if (touchX===null || swiped) return;
+  const dx = e.touches[0].clientX - touchX;
+  const dy = e.touches[0].clientY - touchY;
+  if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy)){ move(dx>0?1:-1); swiped = true; }
+  else if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)){ jump(); swiped = true; }
+}, {passive:true});
+addEventListener('touchend', e=>{
+  if (touchX!==null && !swiped) jump();   // короткий тап = прыжок
+  touchX = null;
+}, {passive:true});
+
 canvas.addEventListener('mousedown', jump);
 
 // ===================== РИСОВАНИЕ =====================
-function drawToilet(x, y, s, tilt, air){
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  ctx.rotate(tilt * 0.12);
-  const bounce = air ? -Math.sin((1-player.jumpT/JUMP_TIME)*Math.PI)*55 : 0;
-  ctx.translate(0, bounce);
-  const bob = Math.sin(Date.now()/90)*3;
-  ctx.translate(0, bob);
-
-  // тень
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.beginPath(); ctx.ellipse(0, 8 - bounce - bob, 55, 16, 0, 0, 7); ctx.fill();
-
-  // бачок
-  ctx.fillStyle = '#e8eef2';
-  ctx.strokeStyle = '#9fb3c0'; ctx.lineWidth = 3;
-  roundRect(-46, -110, 92, 78, 10); ctx.fill(); ctx.stroke();
-  // крышка бачка
-  ctx.fillStyle = '#f7fafc';
-  roundRect(-52, -122, 104, 20, 8); ctx.fill(); ctx.stroke();
-  // кнопка слива
-  ctx.fillStyle = '#b9c6ce';
-  ctx.beginPath(); ctx.ellipse(0, -112, 16, 7, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#dfe9ee';
-  ctx.beginPath(); ctx.ellipse(0, -114, 14, 6, 0, 0, 7); ctx.fill();
-
-  // чаша (вид слегка сверху-сзади)
-  ctx.fillStyle = '#f2f6f8';
-  ctx.beginPath(); ctx.ellipse(0, -25, 52, 60, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#9fb3c0'; ctx.stroke();
-  // внутренняя тень чаши
-  ctx.fillStyle = '#cfd9df';
-  ctx.beginPath(); ctx.ellipse(0, -18, 38, 46, 0, 0, 7); ctx.fill();
-  // «вода»
-  ctx.fillStyle = '#7ec8e3';
-  ctx.beginPath(); ctx.ellipse(0, -14, 26, 32, 0, 0, 7); ctx.fill();
-
-  // ножка/подставка
-  ctx.fillStyle = '#dde5ea';
-  roundRect(-22, 20, 44, 26, 8); ctx.fill(); ctx.stroke();
-  ctx.restore();
-}
-
 function roundRect(x,y,w,h,r){
   ctx.beginPath();
   ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
   ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
 }
 
+function drawToilet(worldX, y, s, tilt, air){
+  ctx.save();
+  ctx.translate(laneX(worldX, s), y);
+  ctx.scale(s, s);
+  ctx.rotate(tilt * 0.1);
+  const bounce = air ? -Math.sin((1-player.jumpT/JUMP_TIME)*Math.PI)*55 : 0;
+  ctx.translate(0, bounce);
+  ctx.translate(0, Math.sin(Date.now()/90)*3);
+
+  // тень на земле
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(0, 8 - bounce, 55, 16, 0, 0, 7); ctx.fill();
+
+  // бачок
+  ctx.fillStyle = '#e8eef2'; ctx.strokeStyle = '#9fb3c0'; ctx.lineWidth = 3;
+  roundRect(-46,-110,92,78,10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f7fafc';
+  roundRect(-52,-122,104,20,8); ctx.fill(); ctx.stroke();
+  // кнопка слива
+  ctx.fillStyle = '#b9c6ce'; ctx.beginPath(); ctx.ellipse(0,-112,16,7,0,0,7); ctx.fill();
+  ctx.fillStyle = '#dfe9ee'; ctx.beginPath(); ctx.ellipse(0,-114,14,6,0,0,7); ctx.fill();
+  // чаша
+  ctx.fillStyle = '#f2f6f8'; ctx.beginPath(); ctx.ellipse(0,-25,52,60,0,0,7); ctx.fill();
+  ctx.strokeStyle = '#9fb3c0'; ctx.stroke();
+  ctx.fillStyle = '#cfd9df'; ctx.beginPath(); ctx.ellipse(0,-18,38,46,0,0,7); ctx.fill();
+  ctx.fillStyle = '#7ec8e3'; ctx.beginPath(); ctx.ellipse(0,-14,26,32,0,0,7); ctx.fill();
+  // ножка
+  ctx.fillStyle = '#dde5ea'; roundRect(-22,20,44,26,8); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
 function drawPoop(x, y, s){
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
   ctx.beginPath(); ctx.ellipse(0, 6, 22, 7, 0, 0, 7); ctx.fill();
-  // три «яруса» какашки
-  const c = '#8a5a2b', c2 = '#a5713a';
-  ctx.fillStyle = c2; ctx.beginPath(); ctx.ellipse(0, -2, 24, 12, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = c;  ctx.beginPath(); ctx.ellipse(0, -14, 18, 10, 0, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0, -24, 12, 8, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = c2; ctx.beginPath(); ctx.ellipse(-3, -32, 6, 5, -0.4, 0, 7); ctx.fill();
-  // блик
-  ctx.fillStyle = 'rgba(255,255,255,0.25)';
-  ctx.beginPath(); ctx.ellipse(-6, -26, 3, 2, 0, 0, 7); ctx.fill();
-  // глазки для очарования
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(-5,-20,3,0,7); ctx.arc(5,-20,3,0,7); ctx.fill();
-  ctx.fillStyle = '#222';
-  ctx.beginPath(); ctx.arc(-5,-20,1.5,0,7); ctx.arc(5,-20,1.5,0,7); ctx.fill();
+  ctx.fillStyle = '#a5713a'; ctx.beginPath(); ctx.ellipse(0,-2,24,12,0,0,7); ctx.fill();
+  ctx.fillStyle = '#8a5a2b';
+  ctx.beginPath(); ctx.ellipse(0,-14,18,10,0,0,7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0,-24,12,8,0,0,7); ctx.fill();
+  ctx.fillStyle = '#a5713a'; ctx.beginPath(); ctx.ellipse(-3,-32,6,5,-0.4,0,7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(-6,-26,3,2,0,0,7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-5,-20,3,0,7); ctx.arc(5,-20,3,0,7); ctx.fill();
+  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(-5,-20,1.5,0,7); ctx.arc(5,-20,1.5,0,7); ctx.fill();
   ctx.restore();
 }
 
@@ -180,20 +173,19 @@ function drawObstacle(o, x, y, s){
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
   ctx.fillStyle='rgba(0,0,0,0.25)';
   ctx.beginPath(); ctx.ellipse(0,6,26,8,0,0,7); ctx.fill();
-  if (o.type==='cone'){ // дорожный конус
+  if (o.type==='cone'){
     ctx.fillStyle='#ff7a1a';
     ctx.beginPath(); ctx.moveTo(0,-58); ctx.lineTo(20,4); ctx.lineTo(-20,4); ctx.closePath(); ctx.fill();
     ctx.fillStyle='#fff';
     ctx.beginPath(); ctx.moveTo(-13,-22); ctx.lineTo(13,-22); ctx.lineTo(16,-10); ctx.lineTo(-16,-10); ctx.closePath(); ctx.fill();
     ctx.fillStyle='#e05e00'; roundRect(-26,0,52,10,4); ctx.fill();
-  } else { // резиновая уточка-блокер
+  } else {
     ctx.fillStyle='#ffd400';
     ctx.beginPath(); ctx.ellipse(0,-20,26,20,0,0,7); ctx.fill();
     ctx.beginPath(); ctx.arc(14,-40,12,0,7); ctx.fill();
     ctx.fillStyle='#ff8c00';
     ctx.beginPath(); ctx.moveTo(26,-40); ctx.lineTo(36,-36); ctx.lineTo(26,-33); ctx.closePath(); ctx.fill();
-    ctx.fillStyle='#222';
-    ctx.beginPath(); ctx.arc(18,-43,2.5,0,7); ctx.fill();
+    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(18,-43,2.5,0,7); ctx.fill();
   }
   ctx.restore();
 }
@@ -203,7 +195,6 @@ let stars = [];
 for (let i=0;i<60;i++) stars.push({x:Math.random(),y:Math.random()*0.2,r:Math.random()*1.5+0.5,tw:Math.random()*7});
 
 function drawBg(){
-  // небо — вечернее
   const g = ctx.createLinearGradient(0,0,0,horizon);
   g.addColorStop(0,'#1b2a4a'); g.addColorStop(1,'#3f5c8f');
   ctx.fillStyle=g; ctx.fillRect(0,0,W,horizon+2);
@@ -213,9 +204,8 @@ function drawBg(){
     ctx.beginPath(); ctx.arc(st.x*W, st.y*horizon*4, st.r, 0, 7); ctx.fill();
   });
   ctx.globalAlpha=1;
-  // земля
   ctx.fillStyle='#4a7f4f'; ctx.fillRect(0,horizon,W,H-horizon);
-  // дорога в перспективе
+
   const t0 = proj(0), tF = proj(Z_FAR);
   const halfNear = 2.2*LANE_W*t0.s, halfFar = 2.2*LANE_W*tF.s;
   ctx.fillStyle='#3a3f4a';
@@ -223,7 +213,7 @@ function drawBg(){
   ctx.moveTo(W/2-halfFar, horizon); ctx.lineTo(W/2+halfFar, horizon);
   ctx.lineTo(W/2+halfNear+120, groundY+80); ctx.lineTo(W/2-halfNear-120, groundY+80);
   ctx.closePath(); ctx.fill();
-  // разметка полос (бежит)
+
   ctx.strokeStyle='rgba(255,255,255,0.75)'; ctx.lineWidth=3;
   [-0.5, 0.5].forEach(f=>{
     ctx.beginPath();
@@ -231,7 +221,6 @@ function drawBg(){
     ctx.lineTo(laneX(f*1.4, t0.s), t0.y+60);
     ctx.stroke();
   });
-  // бегущие поперечные полоски
   for (let i=0;i<12;i++){
     const z = ((i*170 - zOffset) % 2040 + 2040) % 2040;
     if (z > 20){
@@ -241,15 +230,9 @@ function drawBg(){
       ctx.beginPath(); ctx.moveTo(W/2-hw,p.y); ctx.lineTo(W/2+hw,p.y); ctx.stroke();
     }
   }
-  // трава по бокам
   ctx.fillStyle='rgba(60,120,60,0.5)';
   ctx.fillRect(0, horizon, W/2-halfFar-2, groundY-horizon);
   ctx.fillRect(W/2+halfFar+2, horizon, W, groundY-horizon);
-}
-
-// ===================== ЧАСТИЦЫ =====================
-function burst(x,y){
-  for(let i=0;i<8;i++) particles.push({x,y,vx:(Math.random()-0.5)*6,vy:-Math.random()*5-1,life:25});
 }
 
 // ===================== ИГРОВОЙ ЦИКЛ =====================
@@ -259,30 +242,33 @@ function update(){
   zOffset += speed;
   score += speed*0.01;
 
-  // спавн
-  if (--spawnCd <= 0){ spawnRow(); spawnCd = SPAWN_GAP[0] + Math.random()*(SPAWN_GAP[1]-SPAWN_GAP[0]) * (SPEED0/speed) * 2; }
+  if (--spawnCd <= 0){
+    spawnRow();
+    spawnCd = (26 + Math.random()*26) * (SPEED0/speed) * 1.6;
+  }
 
-  // движение объектов
-  const K = 1;
-  obstacles.forEach(o=>o.z -= speed*K);
-  poops.forEach(p=>p.z -= speed*K);
+  obstacles.forEach(o=>o.z -= speed);
+  poops.forEach(p=>p.z -= speed);
   obstacles = obstacles.filter(o=>o.z > -60);
   poops = poops.filter(p=>p.z > -60);
 
-  // прыжок
+  // плавное перестроение — вот где теперь живёт магия
+  player.targetX = player.lane * LANE_W;
+  player.x += (player.targetX - player.x) * LANE_EASE;
+  if (Math.abs(player.targetX - player.x) < 1) player.x = player.targetX;
   if (player.jumpT>0) player.jumpT--;
   player.tilt *= 0.85;
 
-  // столкновения
-  const air = player.jumpT > JUMP_TIME*0.45; // верхняя половина прыжка
+  // столкновения по реальной позиции (мирX), с «прощающим» хитбоксом
+  const air = player.jumpT > JUMP_TIME*0.45;
   for (const o of obstacles){
-    if (Math.abs(o.z) < 70 && o.lane === player.lane && !air){
+    if (Math.abs(o.z) < 70 && !air && Math.abs(o.lane*LANE_W - player.x) < LANE_W*0.55){
       state = 'over'; shake = 20;
-      if (score > best){ best = Math.floor(score); localStorage.setItem('toiletBest', best); }
+      if (Math.floor(score) > best){ best = Math.floor(score); localStorage.setItem('toiletBest', best); }
     }
   }
   for (const p of poops){
-    if (Math.abs(p.z) < 60 && p.lane === player.lane){
+    if (Math.abs(p.z) < 60 && Math.abs(p.lane*LANE_W - player.x) < LANE_W*0.6){
       p.dead = true;
       score += 10;
       const pr = proj(Math.max(p.z,0));
@@ -295,32 +281,33 @@ function update(){
   particles = particles.filter(pt=>pt.life>0);
 }
 
+function burst(x,y){
+  for(let i=0;i<8;i++) particles.push({x,y,vx:(Math.random()-0.5)*6,vy:-Math.random()*5-1,life:25});
+}
+
 function draw(){
   ctx.save();
   if (shake>0){ ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake); shake*=0.85; }
   drawBg();
 
-  // какашки
   poops.slice().sort((a,b)=>b.z-a.z).forEach(p=>{
     const pr = proj(p.z);
     drawPoop(laneX(p.lane, pr.s), pr.y, pr.s);
   });
-  // препятствия
   obstacles.slice().sort((a,b)=>b.z-a.z).forEach(o=>{
-    const pr = proj(Math.max(o.z, 0.1));
-    if (o.z > -30) drawObstacle(o, laneX(o.lane, pr.s), pr.y, pr.s);
+    if (o.z > -30){
+      const pr = proj(Math.max(o.z, 0.1));
+      drawObstacle(o, laneX(o.lane, pr.s), pr.y, pr.s);
+    }
   });
-  // герой
   const p0 = proj(0);
-  drawToilet(laneX(player.x, p0.s), groundY - 30, p0.s*1.15, player.tilt, player.jumpT>0);
+  drawToilet(player.x, groundY - 30, p0.s*1.15, player.tilt, player.jumpT>0);
 
-  // частицы
   ctx.fillStyle='#a5713a';
   particles.forEach(pt=>{ ctx.globalAlpha=pt.life/25; ctx.fillRect(pt.x,pt.y,5,5); });
   ctx.globalAlpha=1;
   ctx.restore();
 
-  // HUD
   ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.font='bold 28px Segoe UI';
   ctx.fillText('💩 ' + Math.floor(score/10), 20, 42);
   ctx.font='16px Segoe UI'; ctx.fillStyle='#cfd8e3';
@@ -338,7 +325,7 @@ function draw(){
     ctx.fillText('Собрано какашек: ' + Math.floor(score/10), W/2, H/2 + 8);
     ctx.fillText('Рекорд: ' + best, W/2, H/2 + 42);
     ctx.fillStyle='#ffd400'; ctx.font='bold 22px Segoe UI';
-    ctx.fillText('Нажми, чтобы смыть и начать заново', W/2, H/2 + 90);
+    ctx.fillText('Нажми или нажми пробел — заново', W/2, H/2 + 90);
   }
 }
 
