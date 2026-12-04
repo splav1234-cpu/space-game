@@ -39,6 +39,7 @@
   #quest{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));
     max-width:50vw;font-size:12px;line-height:1.45}
   #quest b{color:#ffd76a}
+  #zone{margin-top:4px;font-size:11.5px}
   #bossbar{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
     width:min(420px,80vw);display:none}
   #bossname{text-align:center;font-size:13px;color:#ff9a9a;text-shadow:0 1px 3px #000;margin-bottom:2px}
@@ -109,7 +110,7 @@
   <div id="invBtn" class="btn">🎒</div>
   <div id="invPanel" class="panel"><div id="invClose">✕</div><h3>Инвентарь</h3><div id="invList"></div></div>
   <div id="quest" class="panel"></div>
-  <div id="bossbar"><div id="bossname">КОРОЛЬ СЛИЗНЕЙ</div><div id="bossfillwrap"><div id="bossfill"></div></div></div>
+  <div id="bossbar"><div id="bossname">КОРОЛЬ СЛИЗНЕЙ · 5 уровень</div><div id="bossfillwrap"><div id="bossfill"></div></div></div>
   <div id="msg"></div>
   <div id="hint"></div>
   <div id="hpwrap">
@@ -198,11 +199,12 @@ const WEAPONS = {
 /* ================= МИР ================= */
 const RUINS = { x:46, z:38 };
 const GOLEM_POS = { x:23, z:19 };
+const VILLAGE = { r: 22 };  /* радиус безопасной зоны деревни */
 function heightAt(x, z){
   let h = Math.sin(x*0.07)*Math.cos(z*0.06)*3.2
         + Math.sin(x*0.16 + z*0.11)*1.4
         + Math.sin(x*0.43)*Math.cos(z*0.37)*0.35;
-  h *= sstep(9, 18, Math.hypot(x, z));
+  h *= sstep(11, 22, Math.hypot(x, z));
   h *= sstep(7, 13, dist2D(x,z,RUINS.x,RUINS.z));
   const r = Math.hypot(x, z);
   if (r > 76) h += Math.pow(r-76, 1.25)*0.9;
@@ -241,6 +243,7 @@ const rockG  = new THREE.IcosahedronGeometry(0.8, 0);
 const rockM  = flat(0x8a8f98);
 
 function addTree(x, z){
+  if(Math.hypot(x,z) < VILLAGE.r) return;   /* внутри деревни деревья не растут */
   const g = new THREE.Group();
   const t  = new THREE.Mesh(trunkG, trunkM); t.position.y = 0.75;
   const l1 = new THREE.Mesh(leafG, Math.random()<0.5?leafM:leafM2); l1.position.y = 2.2;
@@ -253,6 +256,7 @@ function addTree(x, z){
   obstacles.push({x, z, r:0.6*s});
 }
 function addRock(x, z){
+  if(Math.hypot(x,z) < VILLAGE.r) return;
   const m = new THREE.Mesh(rockG, rockM);
   const s = rand(0.5, 1.5);
   m.scale.setScalar(s);
@@ -264,15 +268,13 @@ function addRock(x, z){
 function scatter(n, fn, minR, maxR){
   for(let i=0;i<n;i++) for(let k=0;k<30;k++){
     const a=rand(0,6.28), r=rand(minR,maxR), x=Math.cos(a)*r, z=Math.sin(a)*r;
-    if(Math.hypot(x,z)<14) continue;
-    if(dist2D(x,z,RUINS.x,RUINS.z)<11) continue;
     fn(x,z); break;
   }
 }
 scatter(isTouch?34:55, addTree, 16, 74);
 scatter(isTouch?12:18, addRock, 15, 74);
 
-/* ---- деревня ---- */
+/* ---- деревня (укрупнённая) ---- */
 const woodM=flat(0x7a5230), woodD=flat(0x5c3d20), wallM=flat(0xd8c9a8), roofM=flat(0xa33d2f);
 function addHouse(x, z, rot){
   const g = new THREE.Group();
@@ -288,7 +290,9 @@ function addHouse(x, z, rot){
   g.position.set(x, heightAt(x,z), z); g.rotation.y = rot;
   scene.add(g); obstacles.push({x, z, r:2.9});
 }
-addHouse(-7, 3, 0.5); addHouse(6, 5, -0.6); addHouse(4, -7, 2.6); addHouse(-5, -8, 3.4);
+addHouse(-11, 3, 0.5); addHouse(11, 5, -0.6); addHouse(9, -7, 2.6);
+addHouse(-9, -9, 3.4); addHouse(-1, 11, 0.2); addHouse(10, 12, -1.2);
+addHouse(-13, -3, 1.8); addHouse(5, -13, 2.9); addHouse(-6, 13, 0.9);
 
 const torches = [];
 function addTorch(x, z, purple=false){
@@ -306,9 +310,10 @@ function addTorch(x, z, purple=false){
   torches.push({flame, light, ph:rand(0, 10)});
 }
 addTorch(-3.5,-1); addTorch(3.5,1.5); addTorch(0,7); addTorch(-9,0);
+addTorch(8,-2); addTorch(-6,8); addTorch(4,10);
 addTorch(RUINS.x-8, RUINS.z-8, true); addTorch(RUINS.x+6, RUINS.z-9, true);
 
-{ // колодец
+{ // колодец в центре
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 0.9, 10, 1, true),
     new THREE.MeshStandardMaterial({color:0x8a8f98, side:THREE.DoubleSide, flatShading:true}));
@@ -321,6 +326,41 @@ addTorch(RUINS.x-8, RUINS.z-8, true); addTorch(RUINS.x+6, RUINS.z-9, true);
   const p2 = p1.clone(); p2.position.x = 0.9;
   g.add(base, water, roof, p1, p2);
   scene.add(g); obstacles.push({x:0, z:0, r:1.3});
+}
+
+/* ---- частокол вокруг деревни ---- */
+{
+  const R = VILLAGE.r - 0.5;
+  const gateRuins = Math.atan2(RUINS.z, RUINS.x);            /* ворота в сторону руин */
+  const gates = [ {a: gateRuins, w: 0.20}, {a: gateRuins + Math.PI, w: 0.20} ];
+  const inGate = a => gates.some(g => Math.abs(angDiff(a, g.a)) < g.w);
+  const fenceM = flat(0x8a6238), fenceD = flat(0x6e4a28);
+  for(let a = 0; a < Math.PI*2; a += 0.062){
+    if(inGate(a)) continue;
+    const x = Math.cos(a)*R, z = Math.sin(a)*R, y = heightAt(x, z);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.4, 5), fenceM);
+    post.position.set(x, y+1.2, z); post.castShadow = true;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.35, 5), fenceD);
+    tip.position.set(x, y+2.55, z);
+    scene.add(post, tip);
+    obstacles.push({x, z, r:0.28});
+  }
+  for(const g of gates){
+    const pts = [];
+    for(const sa of [g.a - g.w - 0.04, g.a + g.w + 0.04]){
+      const x = Math.cos(sa)*R, z = Math.sin(sa)*R, y = heightAt(x, z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 3.2, 6), fenceD);
+      post.position.set(x, y+1.6, z); post.castShadow = true;
+      scene.add(post);
+      obstacles.push({x, z, r:0.5});
+      pts.push([x, y, z]);
+    }
+    const d = Math.hypot(pts[1][0]-pts[0][0], pts[1][2]-pts[0][2]);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(d+0.5, 0.28, 0.32), fenceD);
+    lintel.position.set((pts[0][0]+pts[1][0])/2, pts[0][1]+3.3, (pts[0][2]+pts[1][2])/2);
+    lintel.rotation.y = -Math.atan2(pts[1][2]-pts[0][2], pts[1][0]-pts[0][0]);
+    scene.add(lintel);
+  }
 }
 
 /* ---- руины ---- */
@@ -424,20 +464,67 @@ function addNPC(name, x, z, cloth, hair, beard, talk){
   obstacles.push({x, z, r:0.55});
   npcs.push({name, x, z, g, talk});
 }
+function talkVillager(n){
+  showDialog(n.name, n.line, [{label:'До встречи', sec:true}]);
+}
+
+/* ================= ЖИВОТНЫЕ ================= */
+const animals = [];
+function buildChicken(){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), flat(0xf4f0e6));
+  body.scale.set(1, 0.9, 1.25); body.position.y = 0.2; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), flat(0xf4f0e6));
+  head.position.set(0, 0.36, 0.16);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 5), flat(0xffa02a));
+  beak.rotation.x = Math.PI/2; beak.position.set(0, 0.36, 0.27);
+  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.08), flat(0xd83a3a));
+  comb.position.set(0, 0.45, 0.15);
+  g.add(body, head, beak, comb);
+  return g;
+}
+function buildSheep(){
+  const g = new THREE.Group();
+  const wool = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.4, 4, 8), flat(0xf4f0e6));
+  wool.rotation.x = Math.PI/2; wool.position.y = 0.45; wool.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), flat(0x3a3230));
+  head.position.set(0, 0.5, 0.42);
+  const earL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.05), flat(0x3a3230));
+  earL.position.set(-0.11, 0.56, 0.4);
+  const earR = earL.clone(); earR.position.x = 0.11;
+  g.add(wool, head, earL, earR);
+  return g;
+}
+function spawnAnimal(g, size){
+  let x = 0, z = 0;
+  for(let k=0;k<40;k++){
+    const a = rand(0, 6.28), r = rand(3, VILLAGE.r-4);
+    x = Math.cos(a)*r; z = Math.sin(a)*r;
+    let ok = true;
+    for(const o of obstacles){ if(dist2D(x, z, o.x, o.z) < o.r + 0.9){ ok = false; break; } }
+    if(ok) break;
+  }
+  g.scale.setScalar(size);
+  g.position.set(x, heightAt(x, z), z);
+  g.rotation.y = rand(0, 6.28);
+  scene.add(g);
+  animals.push({g, x, z, tx:x, tz:z, wt:rand(1,3), t:rand(0,9)});
+}
+for(let i=0;i<7;i++) spawnAnimal(buildChicken(), rand(0.9, 1.1));
+for(let i=0;i<4;i++) spawnAnimal(buildSheep(), rand(0.9, 1.1));
 
 /* ================= ГЕРОИНЯ — аниме-магичка Лира ================= */
 const playerG = new THREE.Group();
 const skinM = flat(0xf6d3b3), robeM = flat(0x6a4fd8), robeD = flat(0x4a36a8), trimM = flat(0xffd76a);
-const hairCol = flat(0x8a4a2a), hairDark = flat(0x6e3820);
+const hairCol = flat(0x8a4a2a);
 const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.3, 4, 6), skinM);
 const legR = legL.clone();
 const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), robeM);
 const armR = new THREE.Group();
 let swordPivot;
-let bangL = null, bangR = null; // пряди чёлки для покачивания
+let bangL = null, bangR = null;
 const weaponMeshes = {};
 {
-  /* юбка-мантия */
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.58, 0.95, 10), robeM);
   skirt.position.y = 0.58; skirt.castShadow = true;
   const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.585, 0.585, 0.08, 10), trimM);
@@ -450,35 +537,27 @@ const weaponMeshes = {};
     new THREE.MeshStandardMaterial({color:0x7de8ff, emissive:0x1a8ab0, emissiveIntensity:1.5, flatShading:true}));
   chestGem.position.set(0, 1.32, 0.26);
 
-  /* голова в аниме-пропорциях: чуть крупнее */
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 12), skinM);
   head.scale.set(0.94, 1.02, 0.92);
   head.position.y = 1.84; head.castShadow = true;
 
-  /* --- АНИМЕ-ГЛАЗА: большие, с радужкой, зрачком и бликами --- */
   const eyeW = new THREE.MeshBasicMaterial({color:0xffffff});
   const irisM = new THREE.MeshBasicMaterial({color:0x7a4fd8});
   const pupilM = new THREE.MeshBasicMaterial({color:0x1a1030});
   const lashM = new THREE.MeshBasicMaterial({color:0x3a2014});
   function makeEye(sx){
     const eye = new THREE.Group();
-    /* белок — сплюснутая сфера, чуть выступает из головы */
     const white = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), eyeW);
     white.scale.set(1, 1.25, 0.45);
-    /* радужка */
     const iris = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), irisM);
     iris.scale.set(1, 1.2, 0.4); iris.position.z = 0.028;
-    /* зрачок */
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), pupilM);
     pupil.scale.set(1, 1.15, 0.4); pupil.position.z = 0.052;
-    /* блики — оживляют взгляд */
     const hi1 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), eyeW);
     hi1.position.set(0.024, 0.03, 0.062);
     const hi2 = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 5), eyeW);
     hi2.position.set(-0.026, -0.026, 0.062);
-    /* верхняя ресница — тёмная дуга */
     const lash = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.014, 5, 12, Math.PI), lashM);
-    lash.rotation.z = 0;
     eye.add(white, iris, pupil, hi1, hi2, lash);
     eye.position.set(sx, 1.85, 0.235);
     eye.rotation.y = sx > 0 ? 0.16 : -0.16;
@@ -487,38 +566,32 @@ const weaponMeshes = {};
   const eyeL = makeEye(-0.105);
   const eyeR = makeEye(0.105);
 
-  /* брови — тонкие и аккуратные */
   const browM = flat(0x6e3820);
   const browL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.02), browM);
   browL.position.set(-0.105, 1.975, 0.245); browL.rotation.z = -0.15;
   const browR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.02), browM);
   browR.position.set(0.105, 1.975, 0.245); browR.rotation.z = 0.15;
 
-  /* носик — крошечная точка */
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), flat(0xe8b59a));
   nose.position.set(0, 1.8, 0.272);
 
-  /* мягкая улыбка — тонкая дуга */
   const smileM = new THREE.MeshBasicMaterial({color:0x9e4a52});
   const smile = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.009, 5, 12, Math.PI), smileM);
   smile.position.set(0, 1.735, 0.262);
-  smile.rotation.z = Math.PI; /* дуга улыбкой вниз-вверх */
+  smile.rotation.z = Math.PI;
 
-  /* румянец */
   const blushM = new THREE.MeshBasicMaterial({color:0xf2a08a, transparent:true, opacity:0.5});
   const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 5), blushM);
   blushL.scale.set(1, 0.55, 0.4); blushL.position.set(-0.185, 1.775, 0.21);
   const blushR = blushL.clone(); blushR.position.x = 0.185;
 
-  /* --- ВОЛОСЫ: шапочка, чёлка из прядей, длинные пряди у лица, хвост --- */
   const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.305, 14, 12, 0, Math.PI*2, 0, Math.PI*0.6), hairCol);
   hairCap.position.y = 1.87;
   const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.1, 0.8, 8), hairCol);
   hairBack.position.set(0, 1.44, -0.2); hairBack.rotation.x = -0.15;
-  /* чёлка: пять прядей разной длины */
   function bang(x, len, tilt){
     const b = new THREE.Mesh(new THREE.ConeGeometry(0.052, len, 5), hairCol);
-    b.rotation.x = Math.PI; /* остриём вниз */
+    b.rotation.x = Math.PI;
     b.position.set(x, 1.98 - len*0.5, 0.235);
     b.rotation.z = tilt;
     return b;
@@ -528,12 +601,10 @@ const weaponMeshes = {};
   const bangC1 = bang(-0.06, 0.26, 0.08);
   const bangC2 = bang(0.06, 0.24, -0.08);
   const bangC3 = bang(0, 0.3, 0);
-  /* боковые пряди, обрамляют лицо */
   const sideL = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 4, 6), hairCol);
   sideL.position.set(-0.255, 1.6, 0.12); sideL.rotation.z = 0.12;
   const sideR = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 4, 6), hairCol);
   sideR.position.set(0.255, 1.6, 0.12); sideR.rotation.z = -0.12;
-  /* высокий хвост на резинке */
   const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.6, 4, 6), hairCol);
   tail.position.set(0.08, 1.2, -0.32); tail.rotation.set(0.4, 0, -0.28);
   const scrunchie = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 6, 10), trimM);
@@ -745,7 +816,7 @@ function showDialog(name, html, buttons){
 /* ================= КВЕСТЫ ================= */
 const QUESTS = [
   { target:'slime', need:5,
-    offer:'Лира! Слизни расплодились в долине. Уничтожь пятерых — и деревня сможет выйти из домов.',
+    offer:'Лира! Слизни толкутся у ворот. Уничтожь пятерых — и деревня выдохнет.',
     text:'Истребите слизней в долине', done:'Слизни усмирены',
     reward(){ gainXp(30); } },
   { target:null, need:4, collect:true,
@@ -753,7 +824,7 @@ const QUESTS = [
     text:'Соберите светящиеся осколки', done:'Осколки собраны',
     reward(){ player.maxHp += 20; player.hp = player.maxHp; updateHud(); } },
   { target:'wolf', need:4,
-    offer:'Волки осмелели и режут скот. Разбей стаю — четверо серых голов должно пасть.',
+    offer:'Волки осмелели и режут скот за стеной. Разбей стаю — четверо серых голов должно пасть.',
     text:'Отбейтесь от стаи: убейте волков', done:'Стая разбита',
     reward(){ gainXp(60); } },
   { target:'golem', need:1,
@@ -788,6 +859,9 @@ function updateQuest(){
   } else html += '<b>Все задания выполнены!</b> Долина свободна';
   if(sideState===1) html += '<br><span style="opacity:.85">Побочное (Мила): скелеты ('+Math.min(sideKills,3)+'/3)</span>';
   else if(sideState===2) html += '<br><span style="color:#7dff8a">Побочное готово — вернитесь к Миле</span>';
+  const z = zoneLevelAt(player.x, player.z);
+  html += '<div id="zone">🗺 '+(z===0?'Деревня — за стеной безопасно'
+    :'Зона: <b style="color:#'+TIER_COLORS[z-1].toString(16).padStart(6,'0')+'">'+TIER_NAME[z-1]+'</b>')+'</div>';
   $('quest').innerHTML = html;
 }
 function checkQuestProgress(){
@@ -814,10 +888,29 @@ function completeQuest(){
   updateQuest();
 }
 
+/* ================= ЗОНЫ СЛОЖНОСТИ ================= */
+function zoneLevelAt(x, z){
+  const r = Math.hypot(x, z);
+  const dr = dist2D(x, z, RUINS.x, RUINS.z);
+  if (r < VILLAGE.r) return 0;        /* деревня — безопасно */
+  if (dr < 14) return 5;              /* руины — эпицентр */
+  if (r < 30) return 1;
+  if (r < 45) return 2;
+  if (r < 58) return 3;
+  return 4;
+}
+
 /* ================= ВРАГИ ================= */
 let enemies = [], waves = [], drops = [], parts = [], shards = [], fireballs = [];
 let bossRef = null, respawnT = 10, gameState = 'play';
 let shakeT = 0, flashT = 0;
+
+const TIER_COLORS = [0x53d769, 0xd7d753, 0xffa04a, 0xff5a5a, 0xd06aff];
+const TIER_HP  = [1.0, 1.45, 2.0, 2.7, 3.5];
+const TIER_DMG = [1.0, 1.35, 1.75, 2.2, 2.7];
+const TIER_XP  = [1.0, 1.6, 2.4, 3.4, 4.6];
+const TIER_AGGRO = [11, 12.5, 14, 15.5, 17];
+const TIER_NAME = ['1 уровень', '2 уровень', '3 уровень', '4 уровень', '5 уровень'];
 
 function buildSlime(col){
   const g = new THREE.Group();
@@ -928,7 +1021,8 @@ function buildBoss(){
 
 function createEnemy(x, z, o={}){
   const type = o.type || 'slime';
-  const scale = o.scale || (type==='slime' ? rand(0.8, 1.3) : 1);
+  const lvl = o.lvl || 1;
+  const scale = o.scale || (type==='slime' ? rand(0.8, 1.3) + (lvl-1)*0.08 : 1);
   const built =
     type==='slime'    ? buildSlime(0x57b85c) :
     type==='wolf'     ? buildWolf() :
@@ -936,18 +1030,21 @@ function createEnemy(x, z, o={}){
     type==='golem'    ? buildGolem() :
                         buildBoss();
   const g = built.g, body = built.body;
-  const S = {
-    slime:    { hp:26+player.lvl*5, dmg:5+player.lvl,  spd:rand(2.1,2.8), xp:12,  aggroR:11, atkR:1.4, barH:1.0,  barSc:Math.max(1,scale), barC:0x53d769 },
-    wolf:     { hp:34+player.lvl*4, dmg:7+player.lvl,  spd:rand(3.6,4.3), xp:18,  aggroR:13, atkR:1.3, barH:1.15, barSc:1.3,               barC:0x53d769 },
-    skeleton: { hp:50+player.lvl*5, dmg:10+player.lvl, spd:rand(1.7,2.1), xp:26,  aggroR:10, atkR:1.6, barH:2.0,  barSc:1.2,               barC:0x53d769 },
-    golem:    { hp:150,             dmg:14,            spd:1.6,           xp:90,  aggroR:9,  atkR:2.3, barH:3.4,  barSc:1.8,               barC:0xc9a86a },
-    boss:     { hp:320,             dmg:12,            spd:3.2,           xp:200, aggroR:12, atkR:1.8, barH:4.2,  barSc:Math.max(1,scale), barC:0xff4d5e }
+  const B = {
+    slime:    { hp:26,  dmg:5,  spd:rand(2.1,2.8), xp:12,  atkR:1.4, barH:1.0,  barSc:Math.max(1,scale) },
+    wolf:     { hp:34,  dmg:7,  spd:rand(3.6,4.3), xp:18,  atkR:1.3, barH:1.15, barSc:1.3 },
+    skeleton: { hp:50,  dmg:10, spd:rand(1.7,2.1), xp:26,  atkR:1.6, barH:2.0,  barSc:1.2 },
+    golem:    { hp:150, dmg:14, spd:1.6,           xp:90,  atkR:2.3, barH:3.4,  barSc:1.8 },
+    boss:     { hp:320, dmg:12, spd:3.2,           xp:200, atkR:1.8, barH:4.2,  barSc:Math.max(1,scale) }
   }[type];
-  g.scale.setScalar(scale);
+  const maxHp = Math.round(B.hp * TIER_HP[lvl-1]);
   const e = {
-    g, body, type, scale,
-    hp:S.hp, maxHp:S.hp, dmg:S.dmg, speed:S.spd, xp:S.xp,
-    aggroR:S.aggroR, atkR:S.atkR, barH:S.barH,
+    g, body, type, lvl, scale,
+    hp:maxHp, maxHp,
+    dmg:Math.round(B.dmg * TIER_DMG[lvl-1]),
+    speed:B.spd,
+    xp:Math.round(B.xp * TIER_XP[lvl-1]),
+    aggroR:TIER_AGGRO[lvl-1], atkR:B.atkR, barH:B.barH,
     x, z, ry:rand(0,6.28), atkCd:rand(0.5,1.5), aggro:false,
     homeX:x, homeZ:z, wt:rand(1,4), tx:x, tz:z,
     bob:rand(0,9), squash:0, dead:false, deathT:0,
@@ -956,10 +1053,10 @@ function createEnemy(x, z, o={}){
   };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.13), new THREE.MeshBasicMaterial({color:0x0c1018}));
   const fgG = new THREE.PlaneGeometry(1.1, 0.13); fgG.translate(0.55, 0, 0);
-  const fg = new THREE.Mesh(fgG, new THREE.MeshBasicMaterial({color:S.barC}));
+  const fg = new THREE.Mesh(fgG, new THREE.MeshBasicMaterial({color:TIER_COLORS[lvl-1]}));
   fg.position.set(-0.55, 0, 0.01);
   const bar = new THREE.Group(); bar.add(bg, fg);
-  bar.scale.setScalar(S.barSc);
+  bar.scale.setScalar(B.barSc);
   scene.add(bar);
   e.bar = bar; e.fgBar = fg;
   enemies.push(e); scene.add(g);
@@ -967,32 +1064,53 @@ function createEnemy(x, z, o={}){
   return e;
 }
 
-function spawnPointFor(type){
+/* мобам нельзя пересекать границу деревни */
+function mobTry(e, nx, nz){
+  if(Math.hypot(nx, nz) < VILLAGE.r - 0.6) return;   /* за стену не пускаем */
+  e.x = nx; e.z = nz;
+}
+
+function spawnPointFor(type, lvl, ringR){
   for(let i=0;i<40;i++){
     if(type==='skeleton'){
-      const a = rand(0,6.28), rr = rand(13,38);
+      const a = rand(0,6.28), rr = rand(13, ringR ? ringR[1] : 38);
       const x = RUINS.x+Math.cos(a)*rr, z = RUINS.z+Math.sin(a)*rr;
       if(Math.hypot(x,z) > 80) continue;
+      if(Math.hypot(x,z) < VILLAGE.r + 2) continue;
       if(dist2D(x,z,player.x,player.z) < 18) continue;
       return {x, z};
     }
-    const r0 = type==='wolf' ? 26 : 24, r1 = type==='wolf' ? 68 : 70;
-    const a = rand(0,6.28), r = rand(r0,r1), x = Math.cos(a)*r, z = Math.sin(a)*r;
-    if(Math.hypot(x,z) < 15) continue;
+    const r0 = ringR ? ringR[0] : 24, r1 = ringR ? ringR[1] : 70;
+    const a = rand(0,6.28), r = rand(r0, r1), x = Math.cos(a)*r, z = Math.sin(a)*r;
+    if(Math.hypot(x,z) < VILLAGE.r + 2) continue;
     if(dist2D(x,z,RUINS.x,RUINS.z) < 12) continue;
     if(dist2D(x,z,player.x,player.z) < 20) continue;
     return {x, z};
   }
   return null;
 }
+
+/* план расстановки: тип, уровень, количество, кольцо радиусов от деревни */
+const SPAWN_PLAN = [
+  { type:'slime',    lvl:1, n:10, r:[VILLAGE.r+1, 32] },
+  { type:'slime',    lvl:2, n:6,  r:[30, 46] },
+  { type:'wolf',     lvl:2, n:5,  r:[30, 48] },
+  { type:'wolf',     lvl:3, n:5,  r:[44, 60] },
+  { type:'skeleton', lvl:3, n:6,  r:[46, 64] },
+  { type:'skeleton', lvl:4, n:5,  r:[56, 78] },
+  { type:'golem',    lvl:4, n:3,  r:[52, 74] }
+];
+
 function initEnemies(){
   for(const e of enemies){ scene.remove(e.g); scene.remove(e.bar); }
   enemies = [];
-  for(let i=0;i<8;i++){ const p=spawnPointFor('slime'); if(p) createEnemy(p.x, p.z, {type:'slime'}); }
-  for(let i=0;i<5;i++){ const p=spawnPointFor('wolf'); if(p) createEnemy(p.x, p.z, {type:'wolf'}); }
-  for(let i=0;i<4;i++){ const p=spawnPointFor('skeleton'); if(p) createEnemy(p.x, p.z, {type:'skeleton'}); }
-  createEnemy(GOLEM_POS.x, GOLEM_POS.z, {type:'golem'});
-  createEnemy(RUINS.x+2, RUINS.z+4.5, {type:'boss', scale:3});
+  for(const p of SPAWN_PLAN)
+    for(let i=0;i<p.n;i++){
+      const pt = spawnPointFor(p.type, p.lvl, p.r);
+      if(pt) createEnemy(pt.x, pt.z, {type:p.type, lvl:p.lvl});
+    }
+  createEnemy(GOLEM_POS.x, GOLEM_POS.z, {type:'golem', lvl:4});
+  createEnemy(RUINS.x+2, RUINS.z+4.5, {type:'boss', lvl:5, scale:3});
 }
 
 /* ================= БОЙ ================= */
@@ -1053,7 +1171,7 @@ function hitEnemy(e, dmg){
   popText(new THREE.Vector3(e.x, e.g.position.y + 1.2*e.scale, e.z), '-'+dmg, 'dmg');
   burst(new THREE.Vector3(e.x, e.g.position.y + 0.6*e.scale, e.z), 0x57b85c, 6, 4);
   const dx=e.x-player.x, dz=e.z-player.z, d=Math.hypot(dx,dz)||1;
-  e.x += dx/d*0.7; e.z += dz/d*0.7;
+  mobTry(e, e.x + dx/d*0.7, e.z + dz/d*0.7);
   if(e.type==='slime') e.squash = 0.25;
   sfx(200, 90, 0.1, 'square', 0.18);
   if(e.hp <= 0) killEnemy(e);
@@ -1095,7 +1213,8 @@ function damagePlayer(dmg, src){
   popText(new THREE.Vector3(player.x, playerG.position.y+2, player.z), '-'+dmg, 'dmg');
   if(src){
     const dx=player.x-src.x, dz=player.z-src.z, d=Math.hypot(dx,dz)||1;
-    player.x += dx/d*1.2; player.z += dz/d*1.2;
+    const nx = player.x + dx/d*1.2, nz = player.z + dz/d*1.2;
+    player.x = nx; player.z = nz;
   }
   if(player.hp <= 0){ player.hp = 0; die(); }
   updateHud();
@@ -1138,9 +1257,9 @@ function placeShards(){
   for(let i=0;i<6;i++){
     let x=0, z=0;
     for(let k=0;k<40;k++){
-      const a=rand(0,6.28), r=rand(22,62);
+      const a=rand(0,6.28), r=rand(24,62);
       x=Math.cos(a)*r; z=Math.sin(a)*r;
-      if(Math.hypot(x,z)<16) continue;
+      if(Math.hypot(x,z)<VILLAGE.r+2) continue;
       if(dist2D(x,z,RUINS.x,RUINS.z)<13) continue;
       if(dist2D(x,z,player.x,player.z)<14) continue;
       break;
@@ -1166,7 +1285,7 @@ function spawnWave(e){
   for(let i=0;i<4;i++){
     const a = i/4*Math.PI*2 + rand(0,0.5);
     const x = e.x+Math.cos(a)*4, z = e.z+Math.sin(a)*4;
-    const s = createEnemy(x, z, {type:'slime', scale:rand(0.8,1.1)});
+    const s = createEnemy(x, z, {type:'slime', lvl:5, scale:rand(0.9,1.2)});
     s.aggro = true;
     burst(new THREE.Vector3(x, heightAt(x,z)+1, z), 0xd06aff, 8, 4);
   }
@@ -1423,7 +1542,6 @@ function updatePlayer(dt){
   legL.rotation.x =  sw*0.7; legR.rotation.x = -sw*0.7;
   armL.rotation.x = -sw*0.5;
   if(player.atkT <= 0) armR.rotation.x = sw*0.5;
-  /* чёлка слегка колышется */
   if(bangL){
     const sway = Math.sin(player.walkT*0.7)*0.08;
     bangL.rotation.z = 0.22 + sway;
@@ -1501,6 +1619,8 @@ function updateFireballs(dt){
 }
 
 function updateEnemies(dt){
+  const playerSafe = Math.hypot(player.x, player.z) < VILLAGE.r;
+
   for(const e of enemies){
     if(e.dead){
       e.deathT -= dt;
@@ -1518,11 +1638,16 @@ function updateEnemies(dt){
     const dp = dist2D(e.x, e.z, player.x, player.z);
     if(dp < e.aggroR) e.aggro = true;
     if(dp > 28) e.aggro = false;
+    /* в деревне мобы теряют интерес к погоне */
+    if(playerSafe && e.aggro){
+      e.aggro = false;
+      if(dp < 20) msg('Стены деревни защищают — твари отступают', 1800);
+    }
 
     if(e.aggro && gameState==='play'){
       if(dp > e.atkR){
         const dx=player.x-e.x, dz=player.z-e.z, d=Math.hypot(dx,dz)||1;
-        e.x += dx/d*e.speed*dt; e.z += dz/d*e.speed*dt;
+        mobTry(e, e.x + dx/d*e.speed*dt, e.z + dz/d*e.speed*dt);
         e.ry = lerpAng(e.ry, Math.atan2(dx, dz), 8*dt);
       } else if(e.atkCd <= 0){
         e.atkCd = 1.5;
@@ -1537,234 +1662,14 @@ function updateEnemies(dt){
         e.tz = clamp(e.homeZ+Math.sin(a)*r, -80, 80);
       }
       const dx=e.tx-e.x, dz=e.tz-e.z, d=Math.hypot(dx,dz);
-      if(d > 0.5){ e.x += dx/d*e.speed*0.4*dt; e.z += dz/d*e.speed*0.4*dt; e.ry = lerpAng(e.ry, Math.atan2(dx,dz), 5*dt); }
+      if(d > 0.5){
+        mobTry(e, e.x + dx/d*e.speed*0.4*dt, e.z + dz/d*e.speed*0.4*dt);
+        e.ry = lerpAng(e.ry, Math.atan2(dx,dz), 5*dt);
+      }
     }
     if(e.atkCd > 0) e.atkCd -= dt;
 
     if(e.type==='boss' && e.aggro){
       e.abilCd -= dt;
       if(e.abilCd <= 0){ e.abilCd = 6; shockwave(e, 0xd06aff, 16); }
-      if(e.hp < e.maxHp*0.66 && !e.summoned66){ e.summoned66 = true; spawnWave(e); }
-      if(e.hp < e.maxHp*0.33 && !e.summoned33){ e.summoned33 = true; spawnWave(e); }
-      bossFill.style.width = (e.hp/e.maxHp*100)+'%';
-    }
-    if(e.type==='golem' && e.aggro){
-      e.abilCd -= dt;
-      if(e.abilCd <= 0){ e.abilCd = 7; shockwave(e, 0xb8c0cc, 18); }
-    }
-
-    e.g.position.set(e.x, heightAt(e.x, e.z), e.z);
-    e.g.rotation.y = e.ry;
-    e.bar.position.set(e.x, e.g.position.y + e.barH, e.z);
-    e.bar.quaternion.copy(camera.quaternion);
-    e.fgBar.scale.x = Math.max(0.001, e.hp/e.maxHp);
-    e.bar.visible = e.aggro;
-  }
-
-  respawnT -= dt;
-  if(respawnT <= 0){
-    respawnT = 12;
-    const cnt = t=>enemies.filter(e=>e.type===t && !e.dead).length;
-    if(cnt('slime') < 8){ const p=spawnPointFor('slime'); if(p) createEnemy(p.x, p.z, {type:'slime'}); }
-    if(cnt('wolf') < 5){ const p=spawnPointFor('wolf'); if(p) createEnemy(p.x, p.z, {type:'wolf'}); }
-    if(cnt('skeleton') < 4){ const p=spawnPointFor('skeleton'); if(p) createEnemy(p.x, p.z, {type:'skeleton'}); }
-  }
-
-  for(const w of waves){
-    w.r += w.speed*dt;
-    w.m.scale.setScalar(w.r);
-    if(!w.hitDone && Math.abs(dist2D(player.x, player.z, w.m.position.x, w.m.position.z) - w.r) < 0.9){
-      w.hitDone = true;
-      damagePlayer(w.dmg, {x:w.m.position.x, z:w.m.position.z});
-    }
-    w.m.material.opacity = clamp(1 - w.r/15, 0, 1);
-    if(w.r > 15){ scene.remove(w.m); waves.splice(waves.indexOf(w), 1); }
-  }
-}
-
-function updateItems(dt){
-  for(const d of drops){
-    d.t += dt; d.life -= dt;
-    d.m.rotation.z += dt*3;
-    const dp = dist2D(d.x, d.z, player.x, player.z);
-    if(dp < 2.4){
-      const dx=player.x-d.x, dz=player.z-d.z, dd=Math.hypot(dx,dz)||1;
-      d.x += dx/dd*8*dt; d.z += dz/dd*8*dt;
-    }
-    d.m.position.set(d.x, heightAt(d.x,d.z)+0.5+Math.sin(d.t*3)*0.1, d.z);
-    if(dp < 0.9){
-      d.life = 0; scene.remove(d.m);
-      if(d.kind==='coin'){ gainXp(2); popText(d.m.position, '+2', 'xp'); sfx(700, 1200, 0.1, 'square', 0.08); }
-      else {
-        player.hp = Math.min(player.maxHp, player.hp+25);
-        player.mana = Math.min(player.maxMana, player.mana+20);
-        updateHud();
-        popText(d.m.position, '+25', 'heal'); sfx(400, 800, 0.2, 'sine', 0.12);
-      }
-    } else if(d.life <= 0) scene.remove(d.m);
-  }
-  drops = drops.filter(d=>d.life > 0);
-
-  for(const s of shards){
-    if(s.taken) continue;
-    s.m.rotation.y += dt*2;
-    s.m.position.y = s.y + Math.sin(performance.now()/600 + s.ph)*0.15;
-    const dp = dist2D(s.x, s.z, player.x, player.z);
-    if(dp < 1.4){
-      s.taken = true; scene.remove(s.m);
-      shardCount++;
-      gainXp(15);
-      popText(s.m.position.clone(), '+осколок', 'xp');
-      sfx(900, 1500, 0.15, 'triangle', 0.12);
-      burst(s.m.position.clone(), 0x7de8ff, 10, 3);
-      checkQuestProgress();
-    }
-  }
-
-  if(!axeTaken && dist2D(player.x, player.z, axeX, axeZ) < 1.6){
-    axeTaken = true;
-    scene.remove(axePick);
-    addWeapon('axe');
-    msg('Найден боевой топор! Урон 20 — откройте 🎒 и возьмите в руку', 4500);
-    sfx(200, 700, 0.4, 'triangle', 0.2);
-    burst(axePick.position.clone(), 0xffd76a, 14, 4);
-  }
-  if(!axeTaken){
-    axePick.rotation.y += dt*1.5;
-    axePick.position.y = heightAt(axeX, axeZ) + 1.1 + Math.sin(performance.now()/500)*0.08;
-  }
-
-  if(!staffTaken && dist2D(player.x, player.z, staffX, staffZ) < 1.6){
-    staffTaken = true;
-    scene.remove(staffPick);
-    addWeapon('staff');
-    msg('Посох огня ваш! 💧 Фаербол стоит 15 маны — нажмите 4 или 🎒', 5000);
-    sfx(300, 1100, 0.5, 'triangle', 0.22);
-    burst(staffPick.position.clone(), 0xff8a2a, 18, 5);
-  }
-  if(!staffTaken){
-    staffPick.rotation.y += dt*1.2;
-    staffPick.position.y = heightAt(staffX, staffZ) + 1.1 + Math.sin(performance.now()/500)*0.08;
-  }
-
-  for(const p of parts){
-    p.life -= dt;
-    p.v.y -= 9.8*dt;
-    p.m.position.addScaledVector(p.v, dt);
-    p.m.material.opacity = clamp(p.life*2, 0, 1);
-    if(p.life <= 0) scene.remove(p.m);
-  }
-  parts = parts.filter(p=>p.life > 0);
-
-  const now = performance.now();
-  for(const t of torches){
-    const f = 1 + Math.sin(now/90 + t.ph)*0.25;
-    t.light.intensity = 10*f;
-    t.flame.scale.y = f;
-  }
-  for(const n of npcs){
-    n.g.rotation.z = Math.sin(now/700 + n.x)*0.03;
-    n.g.rotation.y = Math.atan2(player.x - n.x, player.z - n.z);
-  }
-  if(chestOpen && chestLidT < 1){
-    chestLidT = Math.min(1, chestLidT + dt*3);
-    lidPivot.rotation.x = -chestLidT*1.7;
-  }
-}
-
-function updateCamera(dt){
-  const cp = Math.cos(camPitch), spy = Math.sin(camPitch);
-  const tx = player.x, ty = playerG.position.y + 1.7, tz = player.z;
-  let cx = tx + Math.sin(camYaw)*cp*camDist;
-  let cz = tz + Math.cos(camYaw)*cp*camDist;
-  let cy = ty + spy*camDist;
-  cy = Math.max(cy, heightAt(cx, cz) + 0.6);
-  if(shakeT > 0){
-    shakeT -= dt;
-    cx += (Math.random()-0.5)*shakeT*1.5;
-    cy += (Math.random()-0.5)*shakeT*1.5;
-  }
-  camera.position.set(cx, cy, cz);
-  camera.lookAt(tx, ty, tz);
-}
-
-function updateHudFrame(){
-  const nearChest = dist2D(player.x, player.z, chestX, chestZ) < 2.6 && !chestOpen;
-  let best = null, bd = 3.0;
-  for(const n of npcs){
-    const d = dist2D(player.x, player.z, n.x, n.z);
-    if(d < bd){ bd = d; best = n; }
-  }
-  btnAct.style.display = (nearChest || best) ? 'flex' : 'none';
-  let h = '';
-  if(best) h = isTouch ? '✋ — поговорить с: '+best.name : 'E — поговорить с: '+best.name;
-  else if(nearChest) h = isTouch ? '✋ — открыть сундук' : 'E — открыть сундук';
-  else if(!axeTaken && dist2D(player.x, player.z, axeX, axeZ) < 6) h = 'Рядом лежит топор…';
-  else if(!staffTaken && dist2D(player.x, player.z, staffX, staffZ) < 7) h = 'У алтаря мерцает посох…';
-  hintEl.textContent = h;
-  if(flashT > 0){ flashT -= 0.05; flashEl.style.opacity = Math.max(0, flashT); }
-  else flashEl.style.opacity = 0;
-}
-
-function adaptRes(dt){
-  fpsAcc += dt; fpsN++; fpsTimer += dt;
-  if(fpsTimer > 2){
-    const fps = fpsN/fpsAcc;
-    if(fps < 40 && resScale > 0.6){ resScale = Math.max(0.6, resScale-0.1); applyRes(); }
-    else if(fps > 55 && resScale < 1){ resScale = Math.min(1, resScale+0.05); applyRes(); }
-    fpsAcc = 0; fpsN = 0; fpsTimer = 0;
-  }
-}
-
-function animate(){
-  const dt = Math.min(clock.getDelta(), 0.05);
-  if(gameState==='play'){
-    updatePlayer(dt);
-    updateEnemies(dt);
-    updateFireballs(dt);
-    updateItems(dt);
-  } else if(gameState==='dialog'){
-    for(const t of torches){
-      const f = 1 + Math.sin(performance.now()/90 + t.ph)*0.25;
-      t.light.intensity = 10*f; t.flame.scale.y = f;
-    }
-  }
-  updateCamera(dt);
-  updateHudFrame();
-  adaptRes(dt);
-  renderer.render(scene, camera);
-}
-renderer.setAnimationLoop(animate);
-
-addEventListener('resize', ()=>{
-  camera.aspect = innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  applyRes();
-});
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) clock.getDelta(); });
-
-/* ================= СТАРТ ================= */
-addNPC('Старейшина Борин', 2.4, -2.2, 0x6e4a8a, 0xd8d8d8, 0xe8e8e8, talkToElder);
-addNPC('Знахарка Мила', -3.2, 4.6, 0x3f7a5e, 0x7a4a28, null, talkToHealer);
-
-initEnemies();
-placeShards();
-updateQuest();
-updateHud();
-equipWeapon('sword');
-showOverlay('Долина Осколков',
-  'Магичка <b>Лира</b> выходит на тропу войны: слизни, волки и мертвецы захватили долину.<br>'+
-  '<b>Поговорите со Старейшиной в деревне</b> — он выдаёт задания.<br>'+
-  'Знахарка Мила предложит побочное и поможет здоровьем и маной.<br>'+
-  'У алтаря в руинах спрятан <b>Посох огня</b> — ищите его перед боссом.<br><br>'+
-  (isTouch
-    ? '<b>Слева</b> — джойстик, <b>справа</b> — камера.<br><b>⚔</b> — удар, <b>✋</b> — действие, <b>🎒</b> — инвентарь.'
-    : '<b>WASD</b> — ходьба, <b>мышь</b> — камера, <b>клик/пробел</b> — удар, <b>E</b> — действие, <b>I</b> — инвентарь, <b>1/2/3/4</b> — оружие.'),
-  'В путь', ()=>{
-    gameState = 'play';
-    overlayEl.style.display = 'none';
-    msg('Найдите Старейшину возле колодца', 4000);
-  });
-</script>
-</body>
-</html>
+      if(e.hp < e.maxHp*0.66 && !e.summoned66){ e.summoned66 = true;
