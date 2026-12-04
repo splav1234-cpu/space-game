@@ -49,6 +49,9 @@
   #hint{position:absolute;bottom:170px;left:50%;transform:translateX(-50%);font-size:14px;
     color:#cfe8ff;text-shadow:0 1px 3px #000;text-align:center}
   #hpwrap{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(320px,60vw)}
+  #mpbar{height:8px;background:rgba(0,0,0,.55);border-radius:5px;overflow:hidden;
+    border:1px solid rgba(120,190,255,.45);margin-bottom:4px}
+  #mpfill{height:100%;width:100%;background:linear-gradient(90deg,#3f8fe8,#7de8ff);transition:width .2s}
   #hpbar{height:14px;background:rgba(0,0,0,.55);border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.3)}
   #hpfill{height:100%;width:100%;background:linear-gradient(90deg,#e5484d,#ff8a5c);transition:width .2s}
   #hptext{text-align:center;font-size:12px;margin-top:3px;text-shadow:0 1px 2px #000}
@@ -58,7 +61,7 @@
   #pops{position:absolute;inset:0;overflow:hidden}
   .pop{position:absolute;font-weight:bold;font-size:16px;text-shadow:0 1px 3px #000;
     transform:translate(-50%,-50%);animation:rise 1s forwards}
-  .pop.dmg{color:#ff6b6b}.pop.heal{color:#7dff8a}.pop.xp{color:#ffd76a}
+  .pop.dmg{color:#ff6b6b}.pop.heal{color:#7dff8a}.pop.xp{color:#ffd76a}.pop.man{color:#7de8ff}
   @keyframes rise{to{transform:translate(-50%,-160%);opacity:0}}
   #stickZone{position:absolute;left:0;top:0;width:45%;height:100%;pointer-events:auto;z-index:1}
   #camZone{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto;z-index:1}
@@ -84,7 +87,6 @@
   #card p{color:#cfe0f5;font-size:14px;line-height:1.55;margin:6px 0}
   #card button{margin-top:14px;padding:11px 34px;font-size:16px;font-family:inherit;color:#1b1206;
     background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:10px;cursor:pointer;font-weight:bold}
-  /* диалог с NPC */
   #dlg{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;
     background:rgba(4,8,18,.45);pointer-events:auto;z-index:6;
     padding-bottom:calc(110px + env(safe-area-inset-bottom))}
@@ -96,7 +98,6 @@
   #dlgBtns button{padding:9px 20px;font-size:14.5px;font-family:inherit;color:#1b1206;
     background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:9px;cursor:pointer;font-weight:bold}
   #dlgBtns button.sec{background:rgba(255,255,255,.16);color:#e8eef7}
-  #dlgBtns button:disabled{background:rgba(255,255,255,.2);color:#777;cursor:default}
 </style>
 </head>
 <body>
@@ -111,7 +112,11 @@
   <div id="bossbar"><div id="bossname">КОРОЛЬ СЛИЗНЕЙ</div><div id="bossfillwrap"><div id="bossfill"></div></div></div>
   <div id="msg"></div>
   <div id="hint"></div>
-  <div id="hpwrap"><div id="hpbar"><div id="hpfill"></div></div><div id="hptext"></div></div>
+  <div id="hpwrap">
+    <div id="mpbar"><div id="mpfill"></div></div>
+    <div id="hpbar"><div id="hpfill"></div></div>
+    <div id="hptext"></div>
+  </div>
   <div id="wname"></div>
   <div id="keys"></div>
   <div id="stickZone"></div><div id="camZone"></div>
@@ -180,12 +185,14 @@ const dist2D = (ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
 
 /* ================= ОРУЖИЕ ================= */
 const WEAPONS = {
-  sword:  { name:'Меч',    dmg:12, cd:0.42, anim:0.30, range:2.9, spd:'средний',  kind:'thrust',
+  sword:  { name:'Меч',       dmg:12, cd:0.42, anim:0.30, range:2.9, spd:'средний',  kind:'thrust',
             desc:'Протыкающий укол: выпад вперёд' },
-  dagger: { name:'Кинжал', dmg:8,  cd:0.28, anim:0.22, range:2.4, spd:'быстрый',  kind:'slash',
+  dagger: { name:'Кинжал',    dmg:8,  cd:0.28, anim:0.22, range:2.4, spd:'быстрый',  kind:'slash',
             desc:'Мал, да колет: бьёт часто и вблизи' },
-  axe:    { name:'Топор',  dmg:20, cd:0.95, anim:0.55, range:4.2, spd:'медленный', kind:'chop',
-            desc:'Замах и сокрушительный рубящий удар' }
+  axe:    { name:'Топор',     dmg:20, cd:0.95, anim:0.55, range:4.2, spd:'медленный', kind:'chop',
+            desc:'Замах и сокрушительный рубящий удар' },
+  staff:  { name:'Посох огня',dmg:22, cd:0.7,  anim:0.40, range:0,   spd:'дальний',  kind:'cast', manaCost:15,
+            desc:'Фаербол взрывается и задевает всё рядом' }
 };
 
 /* ================= МИР ================= */
@@ -369,8 +376,26 @@ const axePick = new THREE.Group();
   scene.add(axePick);
 }
 
+/* ---- посох у алтаря ---- */
+const staffX = RUINS.x+1.5, staffZ = RUINS.z+5;
+let staffTaken = false;
+const staffPick = new THREE.Group();
+{
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.3, 6), woodD);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8),
+    new THREE.MeshStandardMaterial({color:0xffb347, emissive:0xff5a00, emissiveIntensity:2.5, flatShading:true}));
+  orb.position.y = 0.78;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 12), flat(0xd8a63e));
+  ring.position.y = 0.78; ring.rotation.x = Math.PI/2;
+  staffPick.add(shaft, orb, ring);
+  const glow = new THREE.PointLight(0xff7a2a, 8, 6, 2);
+  staffPick.add(glow);
+  staffPick.position.set(staffX, heightAt(staffX,staffZ)+1.1, staffZ);
+  scene.add(staffPick);
+}
+
 /* ================= NPC ================= */
-const npcs = []; // {name, x, z, g, ry, talk()}
+const npcs = [];
 function buildNPC(cloth, hair, beard){
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.55, 4, 10), flat(cloth));
@@ -399,7 +424,6 @@ function addNPC(name, x, z, cloth, hair, beard, talk){
   obstacles.push({x, z, r:0.55});
   npcs.push({name, x, z, g, talk});
 }
-let elder = null, healer = null;
 
 /* ================= ГЕРОЙ ================= */
 const playerG = new THREE.Group();
@@ -460,16 +484,29 @@ const weaponMeshes = {};
     g.add(handle, head, edge, ring);
     weaponMeshes.axe = g;
   }
+  { // посох
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.25, 6), woodD);
+    shaft.position.y = -0.55; shaft.castShadow = true;
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8),
+      new THREE.MeshStandardMaterial({color:0xffb347, emissive:0xff5a00, emissiveIntensity:2.5, flatShading:true}));
+    orb.position.y = -1.2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 6, 12), flat(0xd8a63e));
+    ring.position.y = -1.2; ring.rotation.x = Math.PI/2;
+    g.add(shaft, orb, ring);
+    weaponMeshes.staff = g;
+  }
   for(const k in weaponMeshes) weaponMeshes[k].visible = false;
 
-  swordPivot.add(weaponMeshes.sword, weaponMeshes.dagger, weaponMeshes.axe);
+  swordPivot.add(weaponMeshes.sword, weaponMeshes.dagger, weaponMeshes.axe, weaponMeshes.staff);
   armR.position.set(0.42, 1.5, 0);
   armR.add(armMesh, swordPivot);
   playerG.add(body, head, hair, eyeL, eyeR, legL, legR, armL, armR);
   scene.add(playerG);
 }
 const player = {
-  x:0, z:6, ry:Math.PI, hp:100, maxHp:100, lvl:1, xp:0, xpNeed:25,
+  x:0, z:6, ry:Math.PI, hp:100, maxHp:100, mana:100, maxMana:100,
+  lvl:1, xp:0, xpNeed:25,
   dmgBonus:0, weapon:'sword', weapons:['sword'],
   atkCd:0, atkT:0, atkDur:0.35, hitDone:true, invuln:0, walkT:0, moving:false
 };
@@ -477,7 +514,9 @@ function equipWeapon(w){
   if(!player.weapons.includes(w)) return;
   player.weapon = w;
   for(const k in weaponMeshes) weaponMeshes[k].visible = (k===w);
-  $('wname').textContent = '⚔ ' + WEAPONS[w].name + ' · урон ' + (WEAPONS[w].dmg + player.dmgBonus);
+  const W = WEAPONS[w];
+  $('wname').textContent = '⚔ ' + W.name + ' · урон ' + (W.dmg + player.dmgBonus) +
+    (W.manaCost ? ' · 💧' + W.manaCost : '');
   renderInv();
   sfx(600, 900, 0.12, 'triangle', 0.1);
 }
@@ -508,13 +547,13 @@ function sfx(f0, f1, dur, type='square', vol=0.12){
 /* ================= UI ================= */
 const $ = id => document.getElementById(id);
 const overlayEl=$('overlay'), cardEl=$('card'), msgEl=$('msg'), hintEl=$('hint'),
-      hpFill=$('hpfill'), hpText=$('hptext'), xpFill=$('xpfill'), lvlEl=$('lvl'),
+      hpFill=$('hpfill'), hpText=$('hptext'), mpFill=$('mpfill'), xpFill=$('xpfill'), lvlEl=$('lvl'),
       bossbarEl=$('bossbar'), bossFill=$('bossfill'), flashEl=$('flash'), popsEl=$('pops'),
       btnAtk=$('btnAtk'), btnAct=$('btnAct'), keysEl=$('keys'),
       invBtn=$('invBtn'), invPanel=$('invPanel'), invList=$('invList'), invClose=$('invClose'),
       dlgEl=$('dlg'), dlgName=$('dlgName'), dlgText=$('dlgText'), dlgBtns=$('dlgBtns');
 
-keysEl.innerHTML = isTouch ? '' : 'WASD — ходьба · мышь — камера · клик/пробел — удар · E — действие · I — инвентарь · 1/2/3 — оружие';
+keysEl.innerHTML = isTouch ? '' : 'WASD — ходьба · мышь — камера · клик/пробел — удар · E — действие · I — инвентарь · 1/2/3/4 — оружие';
 
 function showOverlay(title, html, btn, cb){
   cardEl.innerHTML = '<h1>'+title+'</h1>'+html+'<button>'+btn+'</button>';
@@ -533,7 +572,8 @@ function msg(text, dur=3200){
 }
 function updateHud(){
   hpFill.style.width = (player.hp/player.maxHp*100)+'%';
-  hpText.textContent = Math.ceil(player.hp)+' / '+player.maxHp;
+  mpFill.style.width = (player.mana/player.maxMana*100)+'%';
+  hpText.textContent = '❤ '+Math.ceil(player.hp)+' / '+player.maxHp+'  ·  💧 '+Math.floor(player.mana);
   xpFill.style.width = (player.xp/player.xpNeed*100)+'%';
   lvlEl.textContent  = player.lvl;
 }
@@ -551,16 +591,18 @@ function popText(pos, text, cls){
 
 /* ---------- инвентарь ---------- */
 function renderInv(){
-  const order = ['sword','dagger','axe'];
+  const order = ['sword','dagger','axe','staff'];
   invList.innerHTML = order.map(k=>{
     const w = WEAPONS[k], own = player.weapons.includes(k), eq = player.weapon===k;
     if(!own) return '<div class="wrow locked"><span class="wname">'+w.name+'</span> — ещё не найден</div>';
+    const manaLine = w.manaCost ? '<br>Мана: '+w.manaCost+' за выстрел' : '';
     return '<div class="wrow'+(eq?' eq':'')+'">'+
       '<span class="wname">'+w.name+'</span>'+
       (eq?' <span style="color:#ffd76a">✓ в руке</span>':'')+
       '<button data-w="'+k+'"'+(eq?' disabled':'')+'>'+(eq?'Экипирован':'Взять')+'</button>'+
       '<div class="wstat">Урон '+w.dmg+' + бонус ('+(w.dmg+player.dmgBonus)+') · темп: '+w.spd+
-      '<br>Дистанция: '+w.range.toFixed(1)+'<br><span style="opacity:.8">'+w.desc+'</span></div></div>';
+      '<br>Дистанция: '+w.range.toFixed(1)+manaLine+
+      '<br><span style="opacity:.8">'+w.desc+'</span></div></div>';
   }).join('');
   invList.querySelectorAll('button[data-w]').forEach(b=>{
     b.onclick = ()=>{ equipWeapon(b.dataset.w); };
@@ -586,7 +628,6 @@ function showDialog(name, html, buttons){
     const btn = document.createElement('button');
     btn.textContent = b.label;
     if(b.sec) btn.className = 'sec';
-    if(b.disabled) btn.disabled = true;
     const go = ()=>{ ensureAudio(); dlgEl.style.display='none'; if(gameState==='dialog') gameState='play'; if(b.cb) b.cb(); };
     btn.onclick = go;
     btn.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); go(); }, {passive:false});
@@ -601,34 +642,28 @@ function showDialog(name, html, buttons){
 const QUESTS = [
   { target:'slime', need:5,
     offer:'Слизни расплодились в долине. Уничтожь пятерых — и деревня сможет выйти из домов.',
-    text:'Истребите слизней в долине',
-    done:'Слизни усмирены',
+    text:'Истребите слизней в долине', done:'Слизни усмирены',
     reward(){ gainXp(30); } },
   { target:null, need:4, collect:true,
     offer:'Древние осколки насыщены силой. Найди четыре светящихся кристалла в долине — они пригодятся знахарке.',
-    text:'Соберите светящиеся осколки',
-    done:'Осколки собраны',
+    text:'Соберите светящиеся осколки', done:'Осколки собраны',
     reward(){ player.maxHp += 20; player.hp = player.maxHp; updateHud(); } },
   { target:'wolf', need:4,
     offer:'Волки осмелели и режут скот. Разбей стаю — четверо серых голов должно пасть.',
-    text:'Отбейтесь от стаи: убейте волков',
-    done:'Стая разбита',
+    text:'Отбейтесь от стаи: убейте волков', done:'Стая разбита',
     reward(){ gainXp(60); } },
   { target:'golem', need:1,
     offer:'На тракте к руинам проснулся Каменный Голем. Без него к Королю Слизней не пройти.',
-    text:'Одолейте Каменного Голема на тракте к руинам',
-    done:'Голем повержен',
+    text:'Одолейте Каменного Голема на тракте к руинам', done:'Голем повержен',
     reward(){ player.dmgBonus += 5; updateHud(); } },
   { target:'boss', need:1, final:true,
     offer:'Всё сложилось. Король Слизней гнездится у древних руин — победи его, и долина будет свободна.',
-    text:'Победите Короля Слизней у древних руин',
-    done:'Король Слизней повержен',
+    text:'Победите Короля Слизней у древних руин', done:'Король Слизней повержен',
     reward(){} }
 ];
 let questIdx = 0, questActive = false, questReady = false;
 const killCounts = { slime:0, wolf:0, skeleton:0, golem:0, boss:0 };
 let shardCount = 0;
-/* побочный квест знахарки */
 let sideState = 0, sideKills = 0, healReadyAt = 0;
 
 function questHave(){
@@ -664,7 +699,7 @@ function checkQuestProgress(){
 function acceptQuest(){
   questActive = true; questReady = false;
   updateQuest();
-  checkQuestProgress(); // если счётчики уже набиты до принятия
+  checkQuestProgress();
 }
 function completeQuest(){
   const q = QUESTS[questIdx];
@@ -676,7 +711,7 @@ function completeQuest(){
 }
 
 /* ================= ВРАГИ ================= */
-let enemies = [], waves = [], drops = [], parts = [], shards = [];
+let enemies = [], waves = [], drops = [], parts = [], shards = [], fireballs = [];
 let bossRef = null, respawnT = 10, gameState = 'play';
 let shakeT = 0, flashT = 0;
 
@@ -862,8 +897,10 @@ function gainXp(n){
   while(player.xp >= player.xpNeed){
     player.xp -= player.xpNeed;
     player.xpNeed = Math.round(player.xpNeed*1.4);
-    player.lvl++; player.maxHp += 12; player.hp = player.maxHp; player.dmgBonus += 3;
-    msg('Уровень '+player.lvl+'! Здоровье и урон выросли');
+    player.lvl++; player.maxHp += 12; player.hp = player.maxHp;
+    player.maxMana += 8; player.mana = player.maxMana;
+    player.dmgBonus += 3;
+    msg('Уровень '+player.lvl+'! Здоровье, мана и урон выросли');
     sfx(440, 880, 0.3, 'triangle', 0.15);
     burst(new THREE.Vector3(player.x, playerG.position.y+1.2, player.z), 0xffd76a, 14, 4);
   }
@@ -871,12 +908,40 @@ function gainXp(n){
 }
 function doHit(){
   const w = WEAPONS[player.weapon];
+  if(w.kind==='cast') return;
   for(const e of enemies){
     if(e.dead) continue;
     const dx=e.x-player.x, dz=e.z-player.z;
     if(Math.hypot(dx,dz) < w.range && Math.abs(angDiff(Math.atan2(dx,dz), player.ry)) < 1.3)
       hitEnemy(e, w.dmg + player.dmgBonus + Math.round(rand(0,4)));
   }
+}
+function castFireball(){
+  const dirX = Math.sin(player.ry), dirZ = Math.cos(player.ry);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8),
+    new THREE.MeshStandardMaterial({color:0xffb347, emissive:0xff5a00, emissiveIntensity:2.5, flatShading:true}));
+  m.position.set(player.x + dirX*0.8, playerG.position.y + 1.4, player.z + dirZ*0.8);
+  const light = new THREE.PointLight(0xff7a2a, 10, 7, 2);
+  m.add(light);
+  scene.add(m);
+  fireballs.push({m, vx:dirX*16, vz:dirZ*16, life:2.4, trailT:0});
+  sfx(300, 700, 0.25, 'sawtooth', 0.16);
+}
+function explodeFireball(fb){
+  const px = fb.m.position.x, pz = fb.m.position.z, py = fb.m.position.y;
+  burst(new THREE.Vector3(px, py, pz), 0xff8a2a, 20, 7);
+  burst(new THREE.Vector3(px, py, pz), 0xffd23e, 10, 5);
+  sfx(90, 30, 0.45, 'sawtooth', 0.3);
+  const base = WEAPONS.staff.dmg + player.dmgBonus;
+  for(const e of enemies){
+    if(e.dead) continue;
+    const d = dist2D(e.x, e.z, px, pz);
+    if(d < 2.8){
+      const dmg = Math.round((d < 1.0 ? base : base*0.6) + rand(0,4));
+      hitEnemy(e, dmg);
+    }
+  }
+  scene.remove(fb.m);
 }
 function hitEnemy(e, dmg){
   e.hp -= dmg; e.aggro = true;
@@ -906,7 +971,6 @@ function killEnemy(e){
   else checkQuestProgress();
 }
 function bossDefeated(){
-  /* финальный квест завершается сразу, без возврата */
   if(questIdx===4){ questIdx = 5; questActive = false; questReady = false; }
   updateQuest();
   bossbarEl.style.display = 'none';
@@ -938,7 +1002,8 @@ function die(){
   showOverlay('Вы пали в бою…',
     'Но герой — тот, кто встаёт.<br>Достигнут уровень: <b>'+player.lvl+'</b>',
     'Возродиться', ()=>{
-      player.hp = player.maxHp; player.x = 0; player.z = 6; player.invuln = 2;
+      player.hp = player.maxHp; player.mana = player.maxMana;
+      player.x = 0; player.z = 6; player.invuln = 2;
       for(const e of enemies){
         e.aggro = false; e.x = e.homeX; e.z = e.homeZ;
         if(e.type==='boss' || e.type==='golem') e.hp = e.maxHp;
@@ -1068,15 +1133,16 @@ function talkToHealer(){
         msg('Амулет стойкости: +20 к максимуму здоровья', 4000);
       }}]);
   } else {
-    const canHeal = player.hp < player.maxHp && Date.now() >= healReadyAt;
+    const canHeal = (player.hp < player.maxHp || player.mana < player.maxMana) && Date.now() >= healReadyAt;
     showDialog('Знахарка Мила',
       canHeal ? 'Ты выглядишь потрёпанным. Садись — отпоим травяным отваром.'
               : 'Силы долины ещё не восполнены. Загляни позже.',
       canHeal
         ? [{label:'Полечить', cb:()=>{
-             player.hp = player.maxHp; updateHud();
+             player.hp = player.maxHp; player.mana = player.maxMana;
+             updateHud();
              healReadyAt = Date.now() + 60000;
-             popText(new THREE.Vector3(player.x, playerG.position.y+2.2, player.z), 'Здоровье восстановлено', 'heal');
+             popText(new THREE.Vector3(player.x, playerG.position.y+2.2, player.z), 'Силы восстановлены', 'heal');
              sfx(400, 900, 0.3, 'sine', 0.14);
            }},
            {label:'До встречи', sec:true}]
@@ -1095,6 +1161,7 @@ addEventListener('keydown', e=>{
   if(e.code==='Digit1') equipWeapon('sword');
   if(e.code==='Digit2') equipWeapon('dagger');
   if(e.code==='Digit3') equipWeapon('axe');
+  if(e.code==='Digit4') equipWeapon('staff');
 });
 addEventListener('keyup', e=>keys[e.code]=false);
 
@@ -1173,24 +1240,30 @@ addEventListener('wheel', e=>{ camDist = clamp(camDist + e.deltaY*0.01, 4.5, 14)
 function doAttack(){
   if(gameState!=='play' || player.atkCd>0) return;
   const w = WEAPONS[player.weapon];
+  if(w.kind==='cast'){
+    if(player.mana < w.manaCost){
+      msg('Не хватает маны! 💧 Она восстанавливается со временем', 2200);
+      sfx(200, 140, 0.18, 'sine', 0.08);
+      return;
+    }
+    player.mana -= w.manaCost;
+    updateHud();
+  }
   player.atkCd = w.cd; player.atkDur = w.anim; player.atkT = w.anim; player.hitDone = false;
   if(w.kind==='chop') sfx(140, 60, 0.3, 'sawtooth', 0.14);
   else if(w.kind==='thrust') sfx(700, 250, 0.08, 'square', 0.09);
+  else if(w.kind==='cast') sfx(200, 500, 0.2, 'sine', 0.12);
   else sfx(500, 200, 0.12, 'square', 0.1);
 }
 
-function nearestNPC(){
+function tryInteract(){
+  if(gameState!=='play') return;
   let best = null, bd = 3.0;
   for(const n of npcs){
     const d = dist2D(player.x, player.z, n.x, n.z);
     if(d < bd){ bd = d; best = n; }
   }
-  return best;
-}
-function tryInteract(){
-  if(gameState!=='play') return;
-  const n = nearestNPC();
-  if(n){ n.talk(); return; }
+  if(best){ best.talk(); return; }
   if(dist2D(player.x, player.z, chestX, chestZ) < 2.6) openChest();
 }
 btnAtk.addEventListener('touchstart', e=>{ e.preventDefault(); e.stopPropagation(); ensureAudio(); doAttack(); }, {passive:false});
@@ -1211,6 +1284,12 @@ function collide(px, pz, pr){
 }
 
 function updatePlayer(dt){
+  /* реген маны */
+  if(player.mana < player.maxMana){
+    player.mana = Math.min(player.maxMana, player.mana + 4*dt);
+    updateHud();
+  }
+
   let ix = 0, iz = 0;
   if(keys['KeyW']||keys['ArrowUp'])    iz += 1;
   if(keys['KeyS']||keys['ArrowDown'])  iz -= 1;
@@ -1261,6 +1340,12 @@ function updatePlayer(dt){
       swordPivot.rotation.x = lerp(-2.4, 1.0, e);
       armR.rotation.x = lerp(-1.7, 0.6, e);
       if(!player.hitDone && chopP > 0.45){ player.hitDone = true; doHit(); }
+    } else if(kind === 'cast'){
+      /* ПОСОХ — поднять и выстрелить фаерболом */
+      const th = Math.sin(p*Math.PI);
+      swordPivot.rotation.x = -2.1*th;
+      armR.rotation.x = -1.5*th;
+      if(!player.hitDone && p > 0.25){ player.hitDone = true; castFireball(); }
     } else {
       swordPivot.rotation.x = -Math.sin(p*Math.PI)*2.3;
       armR.rotation.x = -Math.sin(p*Math.PI)*1.2;
@@ -1275,6 +1360,36 @@ function updatePlayer(dt){
     player.invuln -= dt;
     playerG.visible = Math.floor(player.invuln*10)%2 === 0;
   } else playerG.visible = true;
+}
+
+function updateFireballs(dt){
+  for(const fb of fireballs){
+    fb.life -= dt;
+    fb.m.position.x += fb.vx*dt;
+    fb.m.position.z += fb.vz*dt;
+    fb.m.position.y = heightAt(fb.m.position.x, fb.m.position.z) + 1.2 + Math.sin(fb.life*14)*0.08;
+    fb.trailT -= dt;
+    if(fb.trailT <= 0){
+      fb.trailT = 0.05;
+      if(parts.length < 90){
+        const p = new THREE.Mesh(partGeo, new THREE.MeshBasicMaterial({color:0xff8a2a, transparent:true}));
+        p.position.copy(fb.m.position);
+        parts.push({m:p, v:new THREE.Vector3(rand(-1,1), rand(0,1.5), rand(-1,1)), life:0.3});
+      }
+    }
+    let boom = false;
+    for(const e of enemies){
+      if(e.dead) continue;
+      if(dist2D(e.x, e.z, fb.m.position.x, fb.m.position.z) < 1.2*e.scale + 0.4){
+        boom = true; break;
+      }
+    }
+    if(boom || fb.life <= 0 || Math.hypot(fb.m.position.x, fb.m.position.z) > 96){
+      if(boom) explodeFireball(fb);
+      else scene.remove(fb.m);
+    }
+  }
+  fireballs = fireballs.filter(fb=>fb.life > 0);
 }
 
 function updateEnemies(dt){
@@ -1372,7 +1487,12 @@ function updateItems(dt){
     if(dp < 0.9){
       d.life = 0; scene.remove(d.m);
       if(d.kind==='coin'){ gainXp(2); popText(d.m.position, '+2', 'xp'); sfx(700, 1200, 0.1, 'square', 0.08); }
-      else { player.hp = Math.min(player.maxHp, player.hp+25); updateHud(); popText(d.m.position, '+25', 'heal'); sfx(400, 800, 0.2, 'sine', 0.12); }
+      else {
+        player.hp = Math.min(player.maxHp, player.hp+25);
+        player.mana = Math.min(player.maxMana, player.mana+20);
+        updateHud();
+        popText(d.m.position, '+25', 'heal'); sfx(400, 800, 0.2, 'sine', 0.12);
+      }
     } else if(d.life <= 0) scene.remove(d.m);
   }
   drops = drops.filter(d=>d.life > 0);
@@ -1404,6 +1524,19 @@ function updateItems(dt){
   if(!axeTaken){
     axePick.rotation.y += dt*1.5;
     axePick.position.y = heightAt(axeX, axeZ) + 1.1 + Math.sin(performance.now()/500)*0.08;
+  }
+
+  if(!staffTaken && dist2D(player.x, player.z, staffX, staffZ) < 1.6){
+    staffTaken = true;
+    scene.remove(staffPick);
+    addWeapon('staff');
+    msg('Посох огня ваш! 💧 Фаербол стоит 15 маны — нажмите 4 или 🎒', 5000);
+    sfx(300, 1100, 0.5, 'triangle', 0.22);
+    burst(staffPick.position.clone(), 0xff8a2a, 18, 5);
+  }
+  if(!staffTaken){
+    staffPick.rotation.y += dt*1.2;
+    staffPick.position.y = heightAt(staffX, staffZ) + 1.1 + Math.sin(performance.now()/500)*0.08;
   }
 
   for(const p of parts){
@@ -1449,12 +1582,17 @@ function updateCamera(dt){
 
 function updateHudFrame(){
   const nearChest = dist2D(player.x, player.z, chestX, chestZ) < 2.6 && !chestOpen;
-  const nearNPC = gameState==='play' ? nearestNPC() : null;
-  btnAct.style.display = (nearChest || nearNPC) ? 'flex' : 'none';
+  let best = null, bd = 3.0;
+  for(const n of npcs){
+    const d = dist2D(player.x, player.z, n.x, n.z);
+    if(d < bd){ bd = d; best = n; }
+  }
+  btnAct.style.display = (nearChest || best) ? 'flex' : 'none';
   let h = '';
-  if(nearNPC) h = isTouch ? '✋ — поговорить с: '+nearNPC.name : 'E — поговорить с: '+nearNPC.name;
+  if(best) h = isTouch ? '✋ — поговорить с: '+best.name : 'E — поговорить с: '+best.name;
   else if(nearChest) h = isTouch ? '✋ — открыть сундук' : 'E — открыть сундук';
   else if(!axeTaken && dist2D(player.x, player.z, axeX, axeZ) < 6) h = 'Рядом лежит топор…';
+  else if(!staffTaken && dist2D(player.x, player.z, staffX, staffZ) < 7) h = 'У алтаря мерцает посох…';
   hintEl.textContent = h;
   if(flashT > 0){ flashT -= 0.05; flashEl.style.opacity = Math.max(0, flashT); }
   else flashEl.style.opacity = 0;
@@ -1475,9 +1613,9 @@ function animate(){
   if(gameState==='play'){
     updatePlayer(dt);
     updateEnemies(dt);
+    updateFireballs(dt);
     updateItems(dt);
   } else if(gameState==='dialog'){
-    /* мир замирает на время разговора, но живёт визуально */
     for(const t of torches){
       const f = 1 + Math.sin(performance.now()/90 + t.ph)*0.25;
       t.light.intensity = 10*f; t.flame.scale.y = f;
@@ -1500,7 +1638,6 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) clock.g
 /* ================= СТАРТ ================= */
 addNPC('Старейшина Борин', 2.4, -2.2, 0x6e4a8a, 0xd8d8d8, 0xe8e8e8, talkToElder);
 addNPC('Знахарка Мила', -3.2, 4.6, 0x3f7a5e, 0x7a4a28, null, talkToHealer);
-elder = npcs[0]; healer = npcs[1];
 
 initEnemies();
 placeShards();
@@ -1510,10 +1647,11 @@ equipWeapon('sword');
 showOverlay('Долина Осколков',
   'Слизни, волки и мертвецы захватили долину.<br>'+
   '<b>Поговорите со Старейшиной в деревне</b> — он выдаёт задания.<br>'+
-  'Знахарка Мила предложит побочное и поможет здоровьем.<br><br>'+
+  'Знахарка Мила предложит побочное и поможет здоровьем и маной.<br>'+
+  'У алтаря в руинах спрятан <b>Посох огня</b> — ищите его перед боссом.<br><br>'+
   (isTouch
     ? '<b>Слева</b> — джойстик, <b>справа</b> — камера.<br><b>⚔</b> — удар, <b>✋</b> — действие, <b>🎒</b> — инвентарь.'
-    : '<b>WASD</b> — ходьба, <b>мышь</b> — камера, <b>клик/пробел</b> — удар, <b>E</b> — действие, <b>I</b> — инвентарь, <b>1/2/3</b> — оружие.'),
+    : '<b>WASD</b> — ходьба, <b>мышь</b> — камера, <b>клик/пробел</b> — удар, <b>E</b> — действие, <b>I</b> — инвентарь, <b>1/2/3/4</b> — оружие.'),
   'В путь', ()=>{
     gameState = 'play';
     overlayEl.style.display = 'none';
