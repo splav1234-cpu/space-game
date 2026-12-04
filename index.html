@@ -2,131 +2,52 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Долина Осколков</title>
+<title>Долина Осколков (мини)</title>
 <style>
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;position:fixed;inset:0;
-    font-family:Georgia,'Times New Roman',serif;background:#000;
-    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-  canvas{display:block;touch-action:none}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;position:fixed;inset:0;font-family:sans-serif;background:#000}
+  canvas{display:block}
   #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
-  .panel{background:rgba(10,14,24,.55);border:1px solid rgba(255,255,255,.15);
-    border-radius:10px;padding:6px 10px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-  #topleft{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
-    display:flex;align-items:center;gap:8px}
-  #lvl{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5a7bd8,#1c2f66);
-    display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:19px;
-    border:2px solid #ffd76a;box-shadow:0 0 10px rgba(255,215,106,.3)}
-  #xpbar{width:110px;height:8px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+  .panel{background:rgba(10,14,24,.6);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px 10px;backdrop-filter:blur(4px)}
+  #topleft{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:8px}
+  #lvl{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5a7bd8,#1c2f66);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:18px;border:2px solid #ffd76a}
+  #xpbar{width:100px;height:6px;background:rgba(0,0,0,.5);border-radius:4px;overflow:hidden;border:1px solid rgba(255,255,255,.2)}
   #xpfill{height:100%;width:0%;background:linear-gradient(90deg,#57c7ff,#9a6bff)}
-  #invBtn{position:absolute;top:calc(66px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
-    width:46px;height:46px;font-size:22px}
-  #invPanel{position:absolute;top:calc(118px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
-    width:250px;display:none;pointer-events:auto;z-index:4}
-  #invPanel h3{margin:2px 0 8px;font-size:15px;color:#ffd76a;letter-spacing:.5px}
-  .wrow{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:9px;
-    padding:7px 9px;margin-bottom:7px;font-size:13px;line-height:1.4}
-  .wrow.eq{border-color:#ffd76a;box-shadow:0 0 8px rgba(255,215,106,.3)}
-  .wrow .wname{font-weight:bold;font-size:14px}
-  .wrow .wstat{color:#a8c4e0;font-size:12px}
-  .wrow button{float:right;margin-left:6px;padding:4px 10px;font-size:12px;font-family:inherit;
-    color:#1b1206;background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:7px;cursor:pointer;font-weight:bold}
-  .wrow button:disabled{background:rgba(255,255,255,.25);color:#888;cursor:default}
-  .wrow.locked{opacity:.55}
-  #invClose{position:absolute;top:4px;right:8px;color:#cfe0f5;cursor:pointer;font-size:15px}
-  #quest{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));
-    max-width:50vw;font-size:12px;line-height:1.45}
-  #quest b{color:#ffd76a}
-  #zone{margin-top:4px;font-size:11.5px}
-  #bossbar{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
-    width:min(420px,80vw);display:none}
-  #bossname{text-align:center;font-size:13px;color:#ff9a9a;text-shadow:0 1px 3px #000;margin-bottom:2px}
-  #bossfillwrap{height:12px;background:rgba(0,0,0,.6);border-radius:7px;overflow:hidden;border:1px solid rgba(255,120,120,.5)}
-  #bossfill{height:100%;width:100%;background:linear-gradient(90deg,#a03ad6,#ff4d4d)}
-  #msg{position:absolute;top:20%;left:50%;transform:translateX(-50%);text-align:center;font-size:17px;width:92vw;
-    color:#ffe9a8;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s}
-  #hint{position:absolute;bottom:170px;left:50%;transform:translateX(-50%);font-size:14px;
-    color:#cfe8ff;text-shadow:0 1px 3px #000;text-align:center}
-  #hpwrap{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(320px,60vw)}
-  #mpbar{height:8px;background:rgba(0,0,0,.55);border-radius:5px;overflow:hidden;
-    border:1px solid rgba(120,190,255,.45);margin-bottom:4px}
-  #mpfill{height:100%;width:100%;background:linear-gradient(90deg,#3f8fe8,#7de8ff);transition:width .2s}
-  #hpbar{height:14px;background:rgba(0,0,0,.55);border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.3)}
-  #hpfill{height:100%;width:100%;background:linear-gradient(90deg,#e5484d,#ff8a5c);transition:width .2s}
+  #invBtn{position:absolute;top:64px;left:12px;width:46px;height:46px;font-size:22px;cursor:pointer}
+  #invPanel{position:absolute;top:116px;left:12px;width:240px;display:none;pointer-events:auto;z-index:4}
+  #invClose{position:absolute;top:4px;right:8px;cursor:pointer;font-size:16px}
+  .wrow{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:13px}
+  .wrow.eq{border-color:#ffd76a;box-shadow:0 0 6px rgba(255,215,106,.3)}
+  .wrow button{float:right;padding:4px 8px;font-size:12px;background:#ffd76a;border:none;border-radius:6px;cursor:pointer;font-weight:bold}
+  #quest{position:absolute;top:12px;right:12px;max-width:50vw;font-size:12px}
+  #hpwrap{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(300px,60vw)}
+  #hpbar{height:12px;background:rgba(0,0,0,.55);border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.3)}
+  #hpfill{height:100%;width:100%;background:linear-gradient(90deg,#e5484d,#ff8a5c)}
   #hptext{text-align:center;font-size:12px;margin-top:3px;text-shadow:0 1px 2px #000}
-  #wname{position:absolute;bottom:calc(44px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
-    font-size:13px;color:#ffd76a;text-shadow:0 1px 3px #000;opacity:.9}
-  #flash{position:absolute;inset:0;background:radial-gradient(circle,transparent 40%,rgba(200,0,0,.45));opacity:0}
-  #pops{position:absolute;inset:0;overflow:hidden}
-  .pop{position:absolute;font-weight:bold;font-size:16px;text-shadow:0 1px 3px #000;
-    transform:translate(-50%,-50%);animation:rise 1s forwards}
-  .pop.dmg{color:#ff6b6b}.pop.heal{color:#7dff8a}.pop.xp{color:#ffd76a}
-  @keyframes rise{to{transform:translate(-50%,-160%);opacity:0}}
-  #stickZone{position:absolute;left:0;top:0;width:45%;height:100%;pointer-events:auto;z-index:1}
-  #camZone{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto;z-index:1}
-  #stickBase{position:absolute;width:110px;height:110px;border-radius:50%;
-    border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);display:none}
-  #stickKnob{position:absolute;width:48px;height:48px;border-radius:50%;
-    background:rgba(255,255,255,.45);display:none}
-  .btn{position:absolute;pointer-events:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    font-size:30px;color:#fff;background:rgba(20,28,48,.55);border:2px solid rgba(255,255,255,.35);
-    box-shadow:0 2px 10px rgba(0,0,0,.4);z-index:3}
-  .btn:active{background:rgba(90,120,220,.65)}
-  #btnAtk{right:calc(22px + env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom));
-    width:76px;height:76px;font-size:34px}
-  #btnAct{right:calc(110px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom));
-    width:58px;height:58px;font-size:24px;display:none}
-  #keys{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:calc(14px + env(safe-area-inset-left));
-    font-size:11.5px;opacity:.7;line-height:1.5}
-  #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    background:rgba(4,8,18,.78);pointer-events:auto;z-index:5}
-  #card{text-align:center;max-width:520px;width:88vw;padding:26px 30px;background:rgba(16,22,38,.94);
-    border:1px solid rgba(255,215,106,.4);border-radius:16px;box-shadow:0 0 60px rgba(80,120,255,.25)}
-  #card h1{margin:0 0 10px;font-size:26px;color:#ffd76a;letter-spacing:1px}
-  #card p{color:#cfe0f5;font-size:14px;line-height:1.55;margin:6px 0}
-  #card button{margin-top:14px;padding:11px 34px;font-size:16px;font-family:inherit;color:#1b1206;
-    background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:10px;cursor:pointer;font-weight:bold}
-  #dlg{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;
-    background:rgba(4,8,18,.45);pointer-events:auto;z-index:6;
-    padding-bottom:calc(110px + env(safe-area-inset-bottom))}
-  #dlgCard{max-width:520px;width:90vw;padding:18px 22px;background:rgba(16,22,38,.96);
-    border:1px solid rgba(255,215,106,.45);border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.6)}
+  #btnAtk{position:absolute;right:20px;bottom:80px;width:70px;height:70px;font-size:30px;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(90,120,220,.6);border:2px solid rgba(255,255,255,.3);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  #dlg{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;background:rgba(4,8,18,.8);pointer-events:auto;z-index:6;padding-bottom:100px}
+  #dlgCard{max-width:480px;width:88vw;padding:16px 20px;background:rgba(16,22,38,.9);border:1px solid rgba(255,215,106,.4);border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,.6)}
   #dlgName{font-size:18px;color:#ffd76a;margin-bottom:6px;font-weight:bold}
-  #dlgText{color:#cfe0f5;font-size:14.5px;line-height:1.55;min-height:44px}
+  #dlgText{color:#cfe0f5;font-size:14px;line-height:1.5;min-height:40px}
   #dlgBtns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;justify-content:center}
-  #dlgBtns button{padding:9px 20px;font-size:14.5px;font-family:inherit;color:#1b1206;
-    background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:9px;cursor:pointer;font-weight:bold}
-  #dlgBtns button.sec{background:rgba(255,255,255,.16);color:#e8eef7}
+  #dlgBtns button{padding:8px 20px;font-size:14px;color:#1b1206;background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:8px;cursor:pointer;font-weight:bold}
 </style>
 </head>
 <body>
 <div id="hud">
   <div id="topleft">
     <div id="lvl">1</div>
-    <div><div style="font-size:12px;margin-bottom:2px;opacity:.85">Опыт</div><div id="xpbar"><div id="xpfill"></div></div></div>
+    <div><div style="font-size:11px;opacity:.8">Опыт</div><div id="xpbar"><div id="xpfill"></div></div></div>
   </div>
   <div id="invBtn" class="btn">🎒</div>
-  <div id="invPanel" class="panel"><div id="invClose">✕</div><h3>Инвентарь</h3><div id="invList"></div></div>
+  <div id="invPanel" class="panel"><div id="invClose">✕</div><h3 style="margin:2px 0 8px;color:#ffd76a">Инвентарь</h3><div id="invList"></div></div>
   <div id="quest" class="panel"></div>
-  <div id="bossbar"><div id="bossname">КОРОЛЬ СЛИЗНЕЙ · 5 уровень</div><div id="bossfillwrap"><div id="bossfill"></div></div></div>
-  <div id="msg"></div>
-  <div id="hint"></div>
   <div id="hpwrap">
-    <div id="mpbar"><div id="mpfill"></div></div>
     <div id="hpbar"><div id="hpfill"></div></div>
     <div id="hptext"></div>
   </div>
-  <div id="wname"></div>
-  <div id="keys"></div>
-  <div id="stickZone"></div><div id="camZone"></div>
-  <div id="stickBase"></div><div id="stickKnob"></div>
   <div id="btnAtk" class="btn">⚔</div>
-  <div id="btnAct" class="btn">✋</div>
-  <div id="flash"></div>
-  <div id="pops"></div>
-  <div id="overlay"><div id="card"></div></div>
   <div id="dlg"><div id="dlgCard">
     <div id="dlgName"></div><div id="dlgText"></div><div id="dlgBtns"></div>
   </div></div>
@@ -140,1536 +61,124 @@ import * as THREE from 'three';
 
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 
-/* ================= РЕНДЕР ================= */
-const renderer = new THREE.WebGLRenderer({ antialias:!isTouch, powerPreference:'high-performance' });
-let resScale = 1;
-function applyRes(){
-  const base = Math.min(devicePixelRatio||1, isTouch?1.6:2);
-  renderer.setPixelRatio(base*resScale);
-  renderer.setSize(innerWidth, innerHeight);
-}
-applyRes();
+const renderer = new THREE.WebGLRenderer({ antialias:!isTouch });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xbcd6ea, isTouch?35:55, isTouch?110:150);
-{
-  const c = document.createElement('canvas'); c.width = 1; c.height = 256;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0,0,0,256);
-  g.addColorStop(0,'#2a5d9e'); g.addColorStop(0.55,'#8fc4e8'); g.addColorStop(1,'#bcd6ea');
-  ctx.fillStyle = g; ctx.fillRect(0,0,1,256);
-  scene.background = new THREE.CanvasTexture(c);
-}
-const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 300);
+scene.background = new THREE.Color(0x87CEEB);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 200);
+
 scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x40603c, 0.9));
 const sun = new THREE.DirectionalLight(0xfff1d6, 1.4);
 sun.position.set(40, 65, 22);
 sun.castShadow = true;
+sun.shadow.camera.setView(new THREE.Vector3(40,65,22), new THREE.Vector3(0,0,0), new THREE.Vector3(0,1,0));
 sun.shadow.mapSize.setScalar(isTouch?1024:2048);
-Object.assign(sun.shadow.camera, { left:-45, right:45, top:45, bottom:-45, far:180 });
-sun.shadow.camera.updateProjectionMatrix();
-sun.shadow.bias = -0.0005;
 scene.add(sun);
 
-/* ================= УТИЛИТЫ ================= */
-const rand   = (a,b)=>a+Math.random()*(b-a);
-const clamp  = (v,a,b)=>Math.max(a,Math.min(b,v));
-const lerp   = (a,b,t)=>a+(b-a)*t;
-const sstep  = (a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-const lerpAng=(a,b,t)=>{let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;};
-const angDiff=(a,b)=>{let d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;};
-const flat   = c=>new THREE.MeshStandardMaterial({color:c,roughness:0.85,flatShading:true});
+// Утилиты
+const rand = (a,b)=>a+Math.random()*(b-a);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const dist2D = (ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
+const flat = c=>new THREE.MeshStandardMaterial({color:c,roughness:0.85,flatShading:true});
 
-/* ================= ОРУЖИЕ ================= */
+// Оружие
 const WEAPONS = {
-  sword:  { name:'Меч',       dmg:12, cd:0.42, anim:0.30, range:2.9, spd:'средний',  kind:'thrust',
-            desc:'Протыкающий укол: выпад вперёд' },
-  dagger: { name:'Кинжал',    dmg:8,  cd:0.28, anim:0.22, range:2.4, spd:'быстрый',  kind:'slash',
-            desc:'Мал, да колет: бьёт часто и вблизи' },
-  axe:    { name:'Топор',     dmg:20, cd:0.95, anim:0.55, range:4.2, spd:'медленный', kind:'chop',
-            desc:'Замах и сокрушительный рубящий удар' },
-  staff:  { name:'Посох огня',dmg:22, cd:0.7,  anim:0.40, range:0,   spd:'дальний',  kind:'cast', manaCost:15,
-            desc:'Фаербол взрывается и задевает всё рядом' }
+  sword: { name:'Меч', dmg:12, cd:0.42, range:2.9, kind:'thrust' },
+  dagger: { name:'Кинжал', dmg:8, cd:0.28, range:2.4, kind:'slash' },
+  axe: { name:'Топор', dmg:20, cd:0.95, range:4.2, kind:'chop' }
 };
 
-/* ================= МИР ================= */
-const RUINS = { x:46, z:38 };
-const GOLEM_POS = { x:23, z:19 };
-const VILLAGE = { r: 22 };  /* радиус безопасной зоны деревни */
+// Мир
+const VILLAGE = { r: 20 };
 function heightAt(x, z){
-  let h = Math.sin(x*0.07)*Math.cos(z*0.06)*3.2
-        + Math.sin(x*0.16 + z*0.11)*1.4
-        + Math.sin(x*0.43)*Math.cos(z*0.37)*0.35;
-  h *= sstep(11, 22, Math.hypot(x, z));
-  h *= sstep(7, 13, dist2D(x,z,RUINS.x,RUINS.z));
-  const r = Math.hypot(x, z);
-  if (r > 76) h += Math.pow(r-76, 1.25)*0.9;
+  let h = Math.sin(x*0.07)*Math.cos(z*0.06)*3 + Math.sin(x*0.16 + z*0.11)*1.2;
+  const r = Math.hypot(x,z);
+  if (r > 70) h += Math.pow(r-70, 1.2)*0.8;
   return h;
 }
-{
-  const geo = new THREE.PlaneGeometry(200, 200, 90, 90);
-  geo.rotateX(-Math.PI/2);
-  const p = geo.attributes.position, col = [];
-  for (let i=0;i<p.count;i++){
-    const x=p.getX(i), z=p.getZ(i), y=heightAt(x,z);
-    p.setY(i, y);
-    const dr = dist2D(x,z,RUINS.x,RUINS.z);
-    const c = new THREE.Color();
-    if (dr < 12) c.setHSL(0.08, 0.16, 0.34);
-    else {
-      const n = Math.sin(x*0.35)*Math.cos(z*0.31)*0.5 + Math.sin(x*0.9+z*0.7)*0.3;
-      c.setHSL(0.29 + n*0.02, 0.42, 0.30 + y*0.014 + n*0.02);
-    }
-    col.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({vertexColors:true, roughness:1, flatShading:true}));
-  ground.receiveShadow = true;
-  scene.add(ground);
+
+// Пол
+const geo = new THREE.PlaneGeometry(180, 180, 40, 40);
+geo.rotateX(-Math.PI/2);
+const p = geo.attributes.position, col = [];
+for (let i=0;i<p.count;i++){
+  const x=p.getX(i), z=p.getZ(i), y=heightAt(x,z);
+  p.setY(i, y);
+  const c = new THREE.Color();
+  c.setHSL(0.29, 0.4, 0.3 + y*0.01);
+  col.push(c.r, c.g, c.b);
 }
+geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+geo.computeVertexNormals();
+const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({vertexColors:true, roughness:1, flatShading:true}));
+ground.receiveShadow = true;
+scene.add(ground);
 
 const obstacles = [];
-const trunkG = new THREE.CylinderGeometry(0.16, 0.24, 1.5, 6);
-const trunkM = flat(0x6b4a2b);
-const leafG  = new THREE.ConeGeometry(1.25, 2.3, 7);
-const leafG2 = new THREE.ConeGeometry(0.9, 1.9, 7);
-const leafM  = flat(0x2f7a3a), leafM2 = flat(0x3f9147);
-const rockG  = new THREE.IcosahedronGeometry(0.8, 0);
-const rockM  = flat(0x8a8f98);
 
-function addTree(x, z){
-  if(Math.hypot(x,z) < VILLAGE.r) return;   /* внутри деревни деревья не растут */
-  const g = new THREE.Group();
-  const t  = new THREE.Mesh(trunkG, trunkM); t.position.y = 0.75;
-  const l1 = new THREE.Mesh(leafG, Math.random()<0.5?leafM:leafM2); l1.position.y = 2.2;
-  const l2 = new THREE.Mesh(leafG2, leafM2); l2.position.y = 3.2;
-  const s = rand(0.7, 1.4);
-  g.add(t, l1, l2); g.scale.setScalar(s);
-  g.position.set(x, heightAt(x,z), z);
-  g.rotation.y = rand(0, 6.28);
-  scene.add(g);
-  obstacles.push({x, z, r:0.6*s});
-}
-function addRock(x, z){
-  if(Math.hypot(x,z) < VILLAGE.r) return;
-  const m = new THREE.Mesh(rockG, rockM);
-  const s = rand(0.5, 1.5);
-  m.scale.setScalar(s);
-  m.position.set(x, heightAt(x,z)+s*0.3, z);
-  m.rotation.set(rand(0,3), rand(0,3), rand(0,3));
-  scene.add(m);
-  obstacles.push({x, z, r:s*0.8});
-}
-function scatter(n, fn, minR, maxR){
-  for(let i=0;i<n;i++) for(let k=0;k<30;k++){
-    const a=rand(0,6.28), r=rand(minR,maxR), x=Math.cos(a)*r, z=Math.sin(a)*r;
-    fn(x,z); break;
-  }
-}
-scatter(isTouch?34:55, addTree, 16, 74);
-scatter(isTouch?12:18, addRock, 15, 74);
-
-/* ---- деревня (укрупнённая) ---- */
-const woodM=flat(0x7a5230), woodD=flat(0x5c3d20), wallM=flat(0xd8c9a8), roofM=flat(0xa33d2f);
+// Дома (меньше, чем раньше)
+const woodM=flat(0x7a5230), roofM=flat(0xa33d2f);
 function addHouse(x, z, rot){
   const g = new THREE.Group();
-  const w = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 3.6), wallM);
-  w.position.y = 1.3; w.castShadow = w.receiveShadow = true;
-  const r = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2, 4), roofM);
-  r.position.y = 3.4; r.rotation.y = Math.PI/4; r.castShadow = true;
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.1), woodD); door.position.set(0, 0.75, 1.85);
-  const win  = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1),
-    new THREE.MeshStandardMaterial({color:0x8fd4ff, emissive:0x2a5a80, emissiveIntensity:0.6}));
-  win.position.set(-1.3, 1.5, 1.85);
-  g.add(w, r, door, win);
+  const w = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 3), wallM);
+  w.position.y = 1.1; w.castShadow = w.receiveShadow = true;
+  const r = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.8, 4), roofM);
+  r.position.y = 2.5; r.rotation.y = Math.PI/4; r.castShadow = true;
+  g.add(w, r);
   g.position.set(x, heightAt(x,z), z); g.rotation.y = rot;
-  scene.add(g); obstacles.push({x, z, r:2.9});
+  scene.add(g); obstacles.push({x, z, r:2.5});
 }
-addHouse(-11, 3, 0.5); addHouse(11, 5, -0.6); addHouse(9, -7, 2.6);
-addHouse(-9, -9, 3.4); addHouse(-1, 11, 0.2); addHouse(10, 12, -1.2);
-addHouse(-13, -3, 1.8); addHouse(5, -13, 2.9); addHouse(-6, 13, 0.9);
+const wallM=flat(0xd8c9a8);
+addHouse(-8, 2, 0.5); addHouse(8, 4, -0.6); addHouse(6, -6, 2.6);
+addHouse(-6, -8, 3.4); addHouse(-2, 9, 0.2); addHouse(7, 10, -1.2);
 
-const torches = [];
-function addTorch(x, z, purple=false){
-  const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.7, 5), woodD);
-  pole.position.y = 0.85;
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.18, 6), flat(0x4a4f58)); bowl.position.y = 1.75;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 6),
-    new THREE.MeshStandardMaterial({color:purple?0xc98aff:0xffb347, emissive:purple?0x8a3aff:0xff8c1a, emissiveIntensity:2}));
-  flame.position.y = 2.05;
-  const light = new THREE.PointLight(purple?0xa05aff:0xffa04a, 10, 8, 2); light.position.y = 2.1;
-  g.add(pole, bowl, flame, light);
-  g.position.set(x, heightAt(x,z), z);
-  scene.add(g); obstacles.push({x, z, r:0.3});
-  torches.push({flame, light, ph:rand(0, 10)});
-}
-addTorch(-3.5,-1); addTorch(3.5,1.5); addTorch(0,7); addTorch(-9,0);
-addTorch(8,-2); addTorch(-6,8); addTorch(4,10);
-addTorch(RUINS.x-8, RUINS.z-8, true); addTorch(RUINS.x+6, RUINS.z-9, true);
-
-{ // колодец в центре
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 0.9, 10, 1, true),
-    new THREE.MeshStandardMaterial({color:0x8a8f98, side:THREE.DoubleSide, flatShading:true}));
-  base.position.y = 0.45; base.castShadow = true;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(0.85, 12),
-    new THREE.MeshStandardMaterial({color:0x2a6d9e, roughness:0.2, metalness:0.4}));
-  water.rotation.x = -Math.PI/2; water.position.y = 0.5;
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.8, 6), roofM); roof.position.y = 2.4;
-  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.8, 0.12), woodD); p1.position.set(-0.9, 1.4, 0);
-  const p2 = p1.clone(); p2.position.x = 0.9;
-  g.add(base, water, roof, p1, p2);
-  scene.add(g); obstacles.push({x:0, z:0, r:1.3});
-}
-
-/* ---- частокол вокруг деревни ---- */
+// Частокол
 {
   const R = VILLAGE.r - 0.5;
-  const gateRuins = Math.atan2(RUINS.z, RUINS.x);            /* ворота в сторону руин */
-  const gates = [ {a: gateRuins, w: 0.20}, {a: gateRuins + Math.PI, w: 0.20} ];
-  const inGate = a => gates.some(g => Math.abs(angDiff(a, g.a)) < g.w);
   const fenceM = flat(0x8a6238), fenceD = flat(0x6e4a28);
-  for(let a = 0; a < Math.PI*2; a += 0.062){
-    if(inGate(a)) continue;
+  for(let a = 0; a < Math.PI*2; a += 0.08){
     const x = Math.cos(a)*R, z = Math.sin(a)*R, y = heightAt(x, z);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.4, 5), fenceM);
-    post.position.set(x, y+1.2, z); post.castShadow = true;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.35, 5), fenceD);
-    tip.position.set(x, y+2.55, z);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.2, 5), fenceM);
+    post.position.set(x, y+1.1, z); post.castShadow = true;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.3, 5), fenceD);
+    tip.position.set(x, y+2.35, z);
     scene.add(post, tip);
-    obstacles.push({x, z, r:0.28});
-  }
-  for(const g of gates){
-    const pts = [];
-    for(const sa of [g.a - g.w - 0.04, g.a + g.w + 0.04]){
-      const x = Math.cos(sa)*R, z = Math.sin(sa)*R, y = heightAt(x, z);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 3.2, 6), fenceD);
-      post.position.set(x, y+1.6, z); post.castShadow = true;
-      scene.add(post);
-      obstacles.push({x, z, r:0.5});
-      pts.push([x, y, z]);
-    }
-    const d = Math.hypot(pts[1][0]-pts[0][0], pts[1][2]-pts[0][2]);
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(d+0.5, 0.28, 0.32), fenceD);
-    lintel.position.set((pts[0][0]+pts[1][0])/2, pts[0][1]+3.3, (pts[0][2]+pts[1][2])/2);
-    lintel.rotation.y = -Math.atan2(pts[1][2]-pts[0][2], pts[1][0]-pts[0][0]);
-    scene.add(lintel);
+    obstacles.push({x, z, r:0.25});
   }
 }
 
-/* ---- руины ---- */
-function addPillar(x, z, h){
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, h, 8), flat(0x9aa0a8));
-  m.position.set(x, heightAt(x,z)+h/2, z);
-  m.rotation.z = rand(-0.08, 0.08);
-  m.castShadow = m.receiveShadow = true;
-  scene.add(m); obstacles.push({x, z, r:0.8});
-}
-for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; addPillar(RUINS.x+Math.cos(a)*7, RUINS.z+Math.sin(a)*7, rand(1.5,4.5)); }
-addPillar(RUINS.x+3, RUINS.z-4, 0.8); addPillar(RUINS.x-4, RUINS.z+3, 1.2);
-const altar = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 0.6, 10), flat(0x777d88));
-altar.position.set(RUINS.x, heightAt(RUINS.x,RUINS.z)+0.3, RUINS.z);
-altar.receiveShadow = true; scene.add(altar);
-obstacles.push({x:RUINS.x, z:RUINS.z, r:2.7});
+// Сундук
+const chestX = 3, chestZ = 4;
+let chestOpen = false;
+const cb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 0.65), woodM); cb.position.y = 0.325;
+const lid = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.65), flat(0x5c3d20)); lid.position.set(0, 0.15, 0.325);
+const band = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.14, 0.69), flat(0xd8a63e)); band.position.y = 0.58;
+const chest = new THREE.Group(); chest.add(cb, lid, band);
+chest.position.set(chestX, heightAt(chestX,chestZ), chestZ);
+scene.add(chest); obstacles.push({x:chestX, z:chestZ, r:0.7});
 
-/* ---- сундук (кинжал) ---- */
-const chestX = 2.2, chestZ = 2.6;
-let chestOpen = false, chestLidT = 0;
-const chest = new THREE.Group();
-const lidPivot = new THREE.Group();
-{
-  const cb  = new THREE.Mesh(new THREE.BoxGeometry(1, 0.7, 0.7), woodM); cb.position.y = 0.35;
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(1, 0.35, 0.7), woodD); lid.position.set(0, 0.175, 0.35);
-  lidPivot.position.set(0, 0.7, -0.35); lidPivot.add(lid);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.16, 0.74), flat(0xd8a63e)); band.position.y = 0.62;
-  chest.add(cb, lidPivot, band);
-  chest.position.set(chestX, heightAt(chestX,chestZ), chestZ);
-  scene.add(chest); obstacles.push({x:chestX, z:chestZ, r:0.8});
-}
-
-/* ---- топор у руин ---- */
-const axeX = RUINS.x-9, axeZ = RUINS.z+2;
+// Топор
+const axeX = 14, axeZ = 16;
 let axeTaken = false;
-const axePick = new THREE.Group();
-{
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.95, 6), woodD);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.07), flat(0xb8c0cc));
-  head.position.set(0.2, -0.4, 0);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.09),
-    new THREE.MeshStandardMaterial({color:0xe8eef4, metalness:0.7, roughness:0.3}));
-  edge.position.set(0.42, -0.4, 0);
-  axePick.add(handle, head, edge);
-  axePick.rotation.z = Math.PI/2.2;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 24),
-    new THREE.MeshBasicMaterial({color:0xffd76a, transparent:true, opacity:0.5, side:THREE.DoubleSide}));
-  ring.rotation.x = -Math.PI/2; ring.position.y = -0.5;
-  axePick.add(ring);
-  const glow = new THREE.PointLight(0xffd76a, 6, 5, 2);
-  axePick.add(glow);
-  axePick.position.set(axeX, heightAt(axeX,axeZ)+1.1, axeZ);
-  scene.add(axePick);
-}
+const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), flat(0x5c3d20));
+const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 0.06), flat(0xb8c0cc));
+head.position.set(0.18, -0.35, 0);
+const edge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.08), flat(0xe8eef4));
+edge.position.set(0.38, -0.35, 0);
+const axePick = new THREE.Group(); axePick.add(handle, head, edge);
+axePick.rotation.z = Math.PI/2;
+axePick.position.set(axeX, heightAt(axeX,axeZ)+1, axeZ);
+scene.add(axePick);
 
-/* ---- посох у алтаря ---- */
-const staffX = RUINS.x+1.5, staffZ = RUINS.z+5;
-let staffTaken = false;
-const staffPick = new THREE.Group();
-{
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.3, 6), woodD);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8),
-    new THREE.MeshStandardMaterial({color:0xffb347, emissive:0xff5a00, emissiveIntensity:2.5, flatShading:true}));
-  orb.position.y = 0.78;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 12), flat(0xd8a63e));
-  ring.position.y = 0.78; ring.rotation.x = Math.PI/2;
-  staffPick.add(shaft, orb, ring);
-  const glow = new THREE.PointLight(0xff7a2a, 8, 6, 2);
-  staffPick.add(glow);
-  staffPick.position.set(staffX, heightAt(staffX,staffZ)+1.1, staffZ);
-  scene.add(staffPick);
-}
-
-/* ================= NPC ================= */
+// NPC (простые фигурки)
 const npcs = [];
-function buildNPC(cloth, hair, beard){
+function buildNPC(cloth){
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.55, 4, 10), flat(cloth));
-  body.position.y = 1.05; body.castShadow = true;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), flat(0xf2c9a0));
-  head.position.y = 1.75; head.castShadow = true;
-  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.285, 12, 10, 0, Math.PI*2, 0, Math.PI*0.55), flat(hair));
-  hairM.position.y = 1.78;
-  const eyeM = new THREE.MeshBasicMaterial({color:0x222222});
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), eyeM); eyeL.position.set(-0.1, 1.78, 0.24);
-  const eyeR = eyeL.clone(); eyeR.position.x = 0.1;
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), flat(cloth));
-  armL.position.set(-0.42, 1.4, 0); armL.rotation.z = 0.25;
-  const armR = armL.clone(); armR.position.x = 0.42; armR.rotation.z = -0.25;
-  g.add(body, head, hairM, eyeL, eyeR, armL, armR);
-  if(beard){
-    const b = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 6), flat(beard));
-    b.position.set(0, 1.58, 0.16); b.rotation.x = Math.PI; g.add(b);
-  }
-  return g;
-}
-function addNPC(name, x, z, cloth, hair, beard, talk){
-  const g = buildNPC(cloth, hair, beard);
-  g.position.set(x, heightAt(x,z), z);
-  scene.add(g);
-  obstacles.push({x, z, r:0.55});
-  npcs.push({name, x, z, g, talk});
-}
-function talkVillager(n){
-  showDialog(n.name, n.line, [{label:'До встречи', sec:true}]);
-}
-
-/* ================= ЖИВОТНЫЕ ================= */
-const animals = [];
-function buildChicken(){
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), flat(0xf4f0e6));
-  body.scale.set(1, 0.9, 1.25); body.position.y = 0.2; body.castShadow = true;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), flat(0xf4f0e6));
-  head.position.set(0, 0.36, 0.16);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 5), flat(0xffa02a));
-  beak.rotation.x = Math.PI/2; beak.position.set(0, 0.36, 0.27);
-  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.08), flat(0xd83a3a));
-  comb.position.set(0, 0.45, 0.15);
-  g.add(body, head, beak, comb);
-  return g;
-}
-function buildSheep(){
-  const g = new THREE.Group();
-  const wool = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.4, 4, 8), flat(0xf4f0e6));
-  wool.rotation.x = Math.PI/2; wool.position.y = 0.45; wool.castShadow = true;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), flat(0x3a3230));
-  head.position.set(0, 0.5, 0.42);
-  const earL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.05), flat(0x3a3230));
-  earL.position.set(-0.11, 0.56, 0.4);
-  const earR = earL.clone(); earR.position.x = 0.11;
-  g.add(wool, head, earL, earR);
-  return g;
-}
-function spawnAnimal(g, size){
-  let x = 0, z = 0;
-  for(let k=0;k<40;k++){
-    const a = rand(0, 6.28), r = rand(3, VILLAGE.r-4);
-    x = Math.cos(a)*r; z = Math.sin(a)*r;
-    let ok = true;
-    for(const o of obstacles){ if(dist2D(x, z, o.x, o.z) < o.r + 0.9){ ok = false; break; } }
-    if(ok) break;
-  }
-  g.scale.setScalar(size);
-  g.position.set(x, heightAt(x, z), z);
-  g.rotation.y = rand(0, 6.28);
-  scene.add(g);
-  animals.push({g, x, z, tx:x, tz:z, wt:rand(1,3), t:rand(0,9)});
-}
-for(let i=0;i<7;i++) spawnAnimal(buildChicken(), rand(0.9, 1.1));
-for(let i=0;i<4;i++) spawnAnimal(buildSheep(), rand(0.9, 1.1));
-
-/* ================= ГЕРОИНЯ — аниме-магичка Лира ================= */
-const playerG = new THREE.Group();
-const skinM = flat(0xf6d3b3), robeM = flat(0x6a4fd8), robeD = flat(0x4a36a8), trimM = flat(0xffd76a);
-const hairCol = flat(0x8a4a2a);
-const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.3, 4, 6), skinM);
-const legR = legL.clone();
-const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), robeM);
-const armR = new THREE.Group();
-let swordPivot;
-let bangL = null, bangR = null;
-const weaponMeshes = {};
-{
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.58, 0.95, 10), robeM);
-  skirt.position.y = 0.58; skirt.castShadow = true;
-  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.585, 0.585, 0.08, 10), trimM);
-  hem.position.y = 0.14;
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.5, 4, 10), robeM);
-  torso.position.y = 1.2; torso.castShadow = true;
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.045, 6, 14), trimM);
-  belt.position.y = 0.98; belt.rotation.x = Math.PI/2;
-  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09),
-    new THREE.MeshStandardMaterial({color:0x7de8ff, emissive:0x1a8ab0, emissiveIntensity:1.5, flatShading:true}));
-  chestGem.position.set(0, 1.32, 0.26);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 12), skinM);
-  head.scale.set(0.94, 1.02, 0.92);
-  head.position.y = 1.84; head.castShadow = true;
-
-  const eyeW = new THREE.MeshBasicMaterial({color:0xffffff});
-  const irisM = new THREE.MeshBasicMaterial({color:0x7a4fd8});
-  const pupilM = new THREE.MeshBasicMaterial({color:0x1a1030});
-  const lashM = new THREE.MeshBasicMaterial({color:0x3a2014});
-  function makeEye(sx){
-    const eye = new THREE.Group();
-    const white = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), eyeW);
-    white.scale.set(1, 1.25, 0.45);
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), irisM);
-    iris.scale.set(1, 1.2, 0.4); iris.position.z = 0.028;
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), pupilM);
-    pupil.scale.set(1, 1.15, 0.4); pupil.position.z = 0.052;
-    const hi1 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), eyeW);
-    hi1.position.set(0.024, 0.03, 0.062);
-    const hi2 = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 5), eyeW);
-    hi2.position.set(-0.026, -0.026, 0.062);
-    const lash = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.014, 5, 12, Math.PI), lashM);
-    eye.add(white, iris, pupil, hi1, hi2, lash);
-    eye.position.set(sx, 1.85, 0.235);
-    eye.rotation.y = sx > 0 ? 0.16 : -0.16;
-    return eye;
-  }
-  const eyeL = makeEye(-0.105);
-  const eyeR = makeEye(0.105);
-
-  const browM = flat(0x6e3820);
-  const browL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.02), browM);
-  browL.position.set(-0.105, 1.975, 0.245); browL.rotation.z = -0.15;
-  const browR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.02), browM);
-  browR.position.set(0.105, 1.975, 0.245); browR.rotation.z = 0.15;
-
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), flat(0xe8b59a));
-  nose.position.set(0, 1.8, 0.272);
-
-  const smileM = new THREE.MeshBasicMaterial({color:0x9e4a52});
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.009, 5, 12, Math.PI), smileM);
-  smile.position.set(0, 1.735, 0.262);
-  smile.rotation.z = Math.PI;
-
-  const blushM = new THREE.MeshBasicMaterial({color:0xf2a08a, transparent:true, opacity:0.5});
-  const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 5), blushM);
-  blushL.scale.set(1, 0.55, 0.4); blushL.position.set(-0.185, 1.775, 0.21);
-  const blushR = blushL.clone(); blushR.position.x = 0.185;
-
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.305, 14, 12, 0, Math.PI*2, 0, Math.PI*0.6), hairCol);
-  hairCap.position.y = 1.87;
-  const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.1, 0.8, 8), hairCol);
-  hairBack.position.set(0, 1.44, -0.2); hairBack.rotation.x = -0.15;
-  function bang(x, len, tilt){
-    const b = new THREE.Mesh(new THREE.ConeGeometry(0.052, len, 5), hairCol);
-    b.rotation.x = Math.PI;
-    b.position.set(x, 1.98 - len*0.5, 0.235);
-    b.rotation.z = tilt;
-    return b;
-  }
-  bangL = bang(-0.16, 0.34, 0.22);
-  bangR = bang(0.16, 0.34, -0.22);
-  const bangC1 = bang(-0.06, 0.26, 0.08);
-  const bangC2 = bang(0.06, 0.24, -0.08);
-  const bangC3 = bang(0, 0.3, 0);
-  const sideL = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 4, 6), hairCol);
-  sideL.position.set(-0.255, 1.6, 0.12); sideL.rotation.z = 0.12;
-  const sideR = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 4, 6), hairCol);
-  sideR.position.set(0.255, 1.6, 0.12); sideR.rotation.z = -0.12;
-  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.6, 4, 6), hairCol);
-  tail.position.set(0.08, 1.2, -0.32); tail.rotation.set(0.4, 0, -0.28);
-  const scrunchie = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 6, 10), trimM);
-  scrunchie.position.set(0.075, 1.5, -0.3); scrunchie.rotation.x = 0.45;
-
-  legL.position.set(-0.14, 0.28, 0); legR.position.set(0.14, 0.28, 0);
-  armL.position.set(-0.42, 1.48, 0); armL.rotation.z = 0.2;
-
-  const armMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), robeM);
-  armMesh.position.y = -0.3;
-  swordPivot = new THREE.Group(); swordPivot.position.y = -0.55;
-
-  { // меч
-    const g = new THREE.Group();
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.0, 0.02),
-      new THREE.MeshStandardMaterial({color:0xd8dde8, metalness:0.7, roughness:0.3}));
-    blade.position.y = 0.55; blade.castShadow = true;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 4),
-      new THREE.MeshStandardMaterial({color:0xd8dde8, metalness:0.7, roughness:0.3}));
-    tip.position.y = 1.1; tip.rotation.x = Math.PI;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.08), trimM); guard.position.y = 0.06;
-    const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), woodD); grip.position.y = -0.05;
-    const pom   = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), trimM); pom.position.y = -0.15;
-    g.add(blade, tip, guard, grip, pom);
-    weaponMeshes.sword = g;
-  }
-  { // кинжал
-    const g = new THREE.Group();
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.02),
-      new THREE.MeshStandardMaterial({color:0xc0c8d4, metalness:0.75, roughness:0.25}));
-    blade.position.y = 0.32; blade.castShadow = true;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.07), flat(0x9aa2ad)); guard.position.y = 0.05;
-    const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 6), robeD); grip.position.y = -0.03;
-    g.add(blade, guard, grip);
-    weaponMeshes.dagger = g;
-  }
-  { // топор
-    const g = new THREE.Group();
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 6), woodD);
-    handle.position.y = 0.5; handle.castShadow = true;
-    const headA = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.06), flat(0x9aa2ad));
-    headA.position.set(0.17, 0.98, 0);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.08),
-      new THREE.MeshStandardMaterial({color:0xe8eef4, metalness:0.7, roughness:0.3}));
-    edge.position.set(0.36, 0.98, 0);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10), trimM);
-    ring.position.set(0, 0.82, 0);
-    g.add(handle, headA, edge, ring);
-    weaponMeshes.axe = g;
-  }
-  { // посох
-    const g = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.25, 6), woodD);
-    shaft.position.y = 0.55; shaft.castShadow = true;
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8),
-      new THREE.MeshStandardMaterial({color:0xffb347, emissive:0xff5a00, emissiveIntensity:2.5, flatShading:true}));
-    orb.position.y = 1.25;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 6, 12), trimM);
-    ring.position.y = 1.25; ring.rotation.x = Math.PI/2;
-    g.add(shaft, orb, ring);
-    weaponMeshes.staff = g;
-  }
-  for(const k in weaponMeshes) weaponMeshes[k].visible = false;
-
-  swordPivot.add(weaponMeshes.sword, weaponMeshes.dagger, weaponMeshes.axe, weaponMeshes.staff);
-  armR.position.set(0.42, 1.5, 0);
-  armR.add(armMesh, swordPivot);
-
-  playerG.add(skirt, hem, torso, belt, chestGem,
-              head, eyeL, eyeR, browL, browR, nose, smile, blushL, blushR,
-              hairCap, hairBack, bangL, bangR, bangC1, bangC2, bangC3, sideL, sideR, tail, scrunchie,
-              legL, legR, armL, armR);
-  scene.add(playerG);
-}
-const player = {
-  x:0, z:6, ry:Math.PI, hp:100, maxHp:100, mana:100, maxMana:100,
-  lvl:1, xp:0, xpNeed:25,
-  dmgBonus:0, weapon:'sword', weapons:['sword'],
-  atkCd:0, atkT:0, atkDur:0.35, hitDone:true, invuln:0, walkT:0, moving:false
-};
-function equipWeapon(w){
-  if(!player.weapons.includes(w)) return;
-  player.weapon = w;
-  for(const k in weaponMeshes) weaponMeshes[k].visible = (k===w);
-  const W = WEAPONS[w];
-  $('wname').textContent = '⚔ ' + W.name + ' · урон ' + (W.dmg + player.dmgBonus) +
-    (W.manaCost ? ' · 💧' + W.manaCost : '');
-  renderInv();
-  sfx(600, 900, 0.12, 'triangle', 0.1);
-}
-function addWeapon(w){
-  if(player.weapons.includes(w)) return;
-  player.weapons.push(w);
-  renderInv();
-}
-
-/* ================= ЗВУК ================= */
-let AC = null;
-function ensureAudio(){
-  if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
-  if(AC && AC.state==='suspended') AC.resume();
-}
-function sfx(f0, f1, dur, type='square', vol=0.12){
-  if(!AC) return;
-  const o=AC.createOscillator(), g=AC.createGain();
-  o.type=type;
-  o.frequency.setValueAtTime(f0, AC.currentTime);
-  o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), AC.currentTime+dur);
-  g.gain.setValueAtTime(vol, AC.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime+dur);
-  o.connect(g).connect(AC.destination);
-  o.start(); o.stop(AC.currentTime+dur);
-}
-
-/* ================= UI ================= */
-const $ = id => document.getElementById(id);
-const overlayEl=$('overlay'), cardEl=$('card'), msgEl=$('msg'), hintEl=$('hint'),
-      hpFill=$('hpfill'), hpText=$('hptext'), mpFill=$('mpfill'), xpFill=$('xpfill'), lvlEl=$('lvl'),
-      bossbarEl=$('bossbar'), bossFill=$('bossfill'), flashEl=$('flash'), popsEl=$('pops'),
-      btnAtk=$('btnAtk'), btnAct=$('btnAct'), keysEl=$('keys'),
-      invBtn=$('invBtn'), invPanel=$('invPanel'), invList=$('invList'), invClose=$('invClose'),
-      dlgEl=$('dlg'), dlgName=$('dlgName'), dlgText=$('dlgText'), dlgBtns=$('dlgBtns');
-
-keysEl.innerHTML = isTouch ? '' : 'WASD — ходьба · мышь — камера · клик/пробел — удар · E — действие · I — инвентарь · 1/2/3/4 — оружие';
-
-function showOverlay(title, html, btn, cb){
-  cardEl.innerHTML = '<h1>'+title+'</h1>'+html+'<button>'+btn+'</button>';
-  const b = cardEl.querySelector('button');
-  const go = ()=>{ ensureAudio(); cb(); };
-  b.onclick = go;
-  b.addEventListener('touchend', e=>{
-    e.preventDefault(); e.stopPropagation(); go();
-  }, {passive:false});
-  overlayEl.style.display = 'flex';
-}
-let msgTimer;
-function msg(text, dur=3200){
-  msgEl.innerHTML = text; msgEl.style.opacity = 1;
-  clearTimeout(msgTimer); msgTimer = setTimeout(()=>msgEl.style.opacity=0, dur);
-}
-function updateHud(){
-  hpFill.style.width = (player.hp/player.maxHp*100)+'%';
-  mpFill.style.width = (player.mana/player.maxMana*100)+'%';
-  hpText.textContent = '❤ '+Math.ceil(player.hp)+' / '+player.maxHp+'  ·  💧 '+Math.floor(player.mana);
-  xpFill.style.width = (player.xp/player.xpNeed*100)+'%';
-  lvlEl.textContent  = player.lvl;
-}
-function popText(pos, text, cls){
-  if(popsEl.childElementCount > 14) return;
-  const v = pos.clone().project(camera);
-  if(v.z > 1) return;
-  const el = document.createElement('div');
-  el.className = 'pop '+cls; el.textContent = text;
-  el.style.left = ((v.x*0.5+0.5)*innerWidth)+'px';
-  el.style.top  = ((-v.y*0.5+0.5)*innerHeight)+'px';
-  popsEl.appendChild(el);
-  setTimeout(()=>el.remove(), 1000);
-}
-
-/* ---------- инвентарь ---------- */
-function renderInv(){
-  const order = ['sword','dagger','axe','staff'];
-  invList.innerHTML = order.map(k=>{
-    const w = WEAPONS[k], own = player.weapons.includes(k), eq = player.weapon===k;
-    if(!own) return '<div class="wrow locked"><span class="wname">'+w.name+'</span> — ещё не найден</div>';
-    const manaLine = w.manaCost ? '<br>Мана: '+w.manaCost+' за выстрел' : '';
-    return '<div class="wrow'+(eq?' eq':'')+'">'+
-      '<span class="wname">'+w.name+'</span>'+
-      (eq?' <span style="color:#ffd76a">✓ в руке</span>':'')+
-      '<button data-w="'+k+'"'+(eq?' disabled':'')+'>'+(eq?'Экипирован':'Взять')+'</button>'+
-      '<div class="wstat">Урон '+w.dmg+' + бонус ('+(w.dmg+player.dmgBonus)+') · темп: '+w.spd+
-      '<br>Дистанция: '+w.range.toFixed(1)+manaLine+
-      '<br><span style="opacity:.8">'+w.desc+'</span></div></div>';
-  }).join('');
-  invList.querySelectorAll('button[data-w]').forEach(b=>{
-    b.onclick = ()=>{ equipWeapon(b.dataset.w); };
-    b.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); equipWeapon(b.dataset.w); }, {passive:false});
-  });
-}
-function toggleInv(force){
-  const show = force!==undefined ? force : invPanel.style.display!=='block';
-  invPanel.style.display = show ? 'block' : 'none';
-  if(show) renderInv();
-}
-invBtn.addEventListener('click', ()=>toggleInv());
-invBtn.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); toggleInv(); }, {passive:false});
-invClose.addEventListener('click', ()=>toggleInv(false));
-invClose.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); toggleInv(false); }, {passive:false});
-
-/* ---------- диалоги с NPC ---------- */
-function showDialog(name, html, buttons){
-  dlgName.textContent = name;
-  dlgText.innerHTML = html;
-  dlgBtns.innerHTML = '';
-  buttons.forEach(b=>{
-    const btn = document.createElement('button');
-    btn.textContent = b.label;
-    if(b.sec) btn.className = 'sec';
-    const go = ()=>{ ensureAudio(); dlgEl.style.display='none'; if(gameState==='dialog') gameState='play'; if(b.cb) b.cb(); };
-    btn.onclick = go;
-    btn.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); go(); }, {passive:false});
-    dlgBtns.appendChild(btn);
-  });
-  gameState = 'dialog';
-  dlgEl.style.display = 'flex';
-  sfx(300, 500, 0.1, 'sine', 0.08);
-}
-
-/* ================= КВЕСТЫ ================= */
-const QUESTS = [
-  { target:'slime', need:5,
-    offer:'Лира! Слизни толкутся у ворот. Уничтожь пятерых — и деревня выдохнет.',
-    text:'Истребите слизней в долине', done:'Слизни усмирены',
-    reward(){ gainXp(30); } },
-  { target:null, need:4, collect:true,
-    offer:'Древние осколки насыщены силой. Найди четыре светящихся кристалла в долине — они пригодятся знахарке.',
-    text:'Соберите светящиеся осколки', done:'Осколки собраны',
-    reward(){ player.maxHp += 20; player.hp = player.maxHp; updateHud(); } },
-  { target:'wolf', need:4,
-    offer:'Волки осмелели и режут скот за стеной. Разбей стаю — четверо серых голов должно пасть.',
-    text:'Отбейтесь от стаи: убейте волков', done:'Стая разбита',
-    reward(){ gainXp(60); } },
-  { target:'golem', need:1,
-    offer:'На тракте к руинам проснулся Каменный Голем. Без него к Королю Слизней не пройти.',
-    text:'Одолейте Каменного Голема на тракте к руинам', done:'Голем повержен',
-    reward(){ player.dmgBonus += 5; updateHud(); } },
-  { target:'boss', need:1, final:true,
-    offer:'Всё сложилось, Лира. Король Слизней гнездится у древних руин — победи его, и долина будет свободна.',
-    text:'Победите Короля Слизней у древних руин', done:'Король Слизней повержен',
-    reward(){} }
-];
-let questIdx = 0, questActive = false, questReady = false;
-const killCounts = { slime:0, wolf:0, skeleton:0, golem:0, boss:0 };
-let shardCount = 0;
-let sideState = 0, sideKills = 0, healReadyAt = 0;
-
-function questHave(){
-  const q = QUESTS[questIdx];
-  if(!q) return 0;
-  return q.collect ? shardCount : (killCounts[q.target]||0);
-}
-function updateQuest(){
-  let html = '';
-  for(let i=0;i<questIdx;i++) html += '<div style="opacity:.55">✓ '+QUESTS[i].done+'</div>';
-  if(questIdx < QUESTS.length){
-    if(!questActive) html += '<b>Задание:</b> поговорите со Старейшиной в деревне';
-    else {
-      const h = questHave();
-      html += '<b>Задание:</b> '+QUESTS[questIdx].text+' ('+Math.min(h, QUESTS[questIdx].need)+'/'+QUESTS[questIdx].need+')';
-      if(questReady) html += '<br><span style="color:#7dff8a">Готово! Вернитесь к Старейшине</span>';
-    }
-  } else html += '<b>Все задания выполнены!</b> Долина свободна';
-  if(sideState===1) html += '<br><span style="opacity:.85">Побочное (Мила): скелеты ('+Math.min(sideKills,3)+'/3)</span>';
-  else if(sideState===2) html += '<br><span style="color:#7dff8a">Побочное готово — вернитесь к Миле</span>';
-  const z = zoneLevelAt(player.x, player.z);
-  html += '<div id="zone">🗺 '+(z===0?'Деревня — за стеной безопасно'
-    :'Зона: <b style="color:#'+TIER_COLORS[z-1].toString(16).padStart(6,'0')+'">'+TIER_NAME[z-1]+'</b>')+'</div>';
-  $('quest').innerHTML = html;
-}
-function checkQuestProgress(){
-  if(!questActive || questReady) return;
-  const q = QUESTS[questIdx];
-  if(questHave() >= q.need){
-    questReady = true;
-    msg('Задание выполнено! Вернитесь к Старейшине', 4000);
-    sfx(520, 1040, 0.4, 'triangle', 0.2);
-  }
-  updateQuest();
-}
-function acceptQuest(){
-  questActive = true; questReady = false;
-  updateQuest();
-  checkQuestProgress();
-}
-function completeQuest(){
-  const q = QUESTS[questIdx];
-  msg('✅ '+q.done, 4000);
-  sfx(520, 1040, 0.4, 'triangle', 0.2);
-  if(q.reward) q.reward();
-  questIdx++; questActive = false; questReady = false;
-  updateQuest();
-}
-
-/* ================= ЗОНЫ СЛОЖНОСТИ ================= */
-function zoneLevelAt(x, z){
-  const r = Math.hypot(x, z);
-  const dr = dist2D(x, z, RUINS.x, RUINS.z);
-  if (r < VILLAGE.r) return 0;        /* деревня — безопасно */
-  if (dr < 14) return 5;              /* руины — эпицентр */
-  if (r < 30) return 1;
-  if (r < 45) return 2;
-  if (r < 58) return 3;
-  return 4;
-}
-
-/* ================= ВРАГИ ================= */
-let enemies = [], waves = [], drops = [], parts = [], shards = [], fireballs = [];
-let bossRef = null, respawnT = 10, gameState = 'play';
-let shakeT = 0, flashT = 0;
-
-const TIER_COLORS = [0x53d769, 0xd7d753, 0xffa04a, 0xff5a5a, 0xd06aff];
-const TIER_HP  = [1.0, 1.45, 2.0, 2.7, 3.5];
-const TIER_DMG = [1.0, 1.35, 1.75, 2.2, 2.7];
-const TIER_XP  = [1.0, 1.6, 2.4, 3.4, 4.6];
-const TIER_AGGRO = [11, 12.5, 14, 15.5, 17];
-const TIER_NAME = ['1 уровень', '2 уровень', '3 уровень', '4 уровень', '5 уровень'];
-
-function buildSlime(col){
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), flat(col));
-  body.scale.set(1, 0.75, 1); body.position.y = 0.38; body.castShadow = true;
-  g.add(body);
-  const ew = new THREE.MeshBasicMaterial({color:0xffffff});
-  const eb = new THREE.MeshBasicMaterial({color:0x1a1a22});
-  for(const sx of [-0.16, 0.16]){
-    const w = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), ew); w.position.set(sx, 0.48, 0.42);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eb); b.position.set(sx, 0.48, 0.49);
-    g.add(w, b);
-  }
-  return {g, body, baseY:0.38};
-}
-function buildWolf(){
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.7, 4, 8), flat(0x8a8f98));
-  body.rotation.x = Math.PI/2; body.position.y = 0.55; body.castShadow = true;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), flat(0x9aa2ad));
-  head.position.set(0, 0.72, 0.55); head.castShadow = true;
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.18), flat(0x6e747e));
-  snout.position.set(0, 0.66, 0.74);
-  const earG = new THREE.ConeGeometry(0.07, 0.18, 4);
-  const ear1 = new THREE.Mesh(earG, flat(0x6e747e)); ear1.position.set(-0.1, 0.92, 0.52);
-  const ear2 = ear1.clone(); ear2.position.x = 0.1;
-  const eyeG = new THREE.MeshBasicMaterial({color:0xff4030});
-  const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), eyeG); eye1.position.set(-0.08, 0.76, 0.68);
-  const eye2 = eye1.clone(); eye2.position.x = 0.08;
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.45, 6), flat(0x8a8f98));
-  tail.position.set(0, 0.62, -0.55); tail.rotation.x = -Math.PI/2 + 0.5;
-  const legG = new THREE.BoxGeometry(0.09, 0.35, 0.09);
-  const legM = flat(0x6e747e);
-  for(const [lx,lz] of [[-0.16,0.28],[0.16,0.28],[-0.16,-0.28],[0.16,-0.28]]){
-    const l = new THREE.Mesh(legG, legM); l.position.set(lx, 0.18, lz); g.add(l);
-  }
-  g.add(body, head, snout, ear1, ear2, eye1, eye2, tail);
-  return {g, body, baseY:0.55};
-}
-function buildSkeleton(){
-  const g = new THREE.Group();
-  const boneM = flat(0xe8e4d8);
-  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.85, 6), boneM);
-  spine.position.y = 0.95; spine.castShadow = true;
-  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.18, 0.24), flat(0xd8d2c4));
-  pelvis.position.y = 0.45;
-  const rib1 = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 6, 12), boneM);
-  rib1.position.y = 1.1; rib1.rotation.x = Math.PI/2;
-  const rib2 = rib1.clone(); rib2.position.y = 0.85;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), flat(0xf0ece0));
-  head.position.y = 1.58; head.castShadow = true;
-  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.18), flat(0xd8d2c4));
-  jaw.position.set(0, 1.44, 0.08);
-  const eyeM = new THREE.MeshBasicMaterial({color:0xff5030});
-  const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeM); eye1.position.set(-0.08, 1.6, 0.16);
-  const eye2 = eye1.clone(); eye2.position.x = 0.08;
-  const armG = new THREE.CapsuleGeometry(0.05, 0.55, 4, 6);
-  const arm1 = new THREE.Mesh(armG, boneM); arm1.position.set(-0.3, 1.05, 0); arm1.rotation.z = 0.35;
-  const arm2 = arm1.clone(); arm2.position.x = 0.3; arm2.rotation.z = -0.35;
-  const legG = new THREE.CapsuleGeometry(0.055, 0.5, 4, 6);
-  const leg1 = new THREE.Mesh(legG, boneM); leg1.position.set(-0.13, 0.25, 0);
-  const leg2 = leg1.clone(); leg2.position.x = 0.13;
-  g.add(spine, pelvis, rib1, rib2, head, jaw, eye1, eye2, arm1, arm2, leg1, leg2);
-  return {g, body:spine, baseY:0.95};
-}
-function buildGolem(){
-  const g = new THREE.Group();
-  const stoneM = flat(0x7d8492), stoneD = flat(0x5f6672);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.5, 0.9), stoneM);
-  torso.position.y = 1.6; torso.castShadow = true;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.55), stoneD);
-  head.position.y = 2.65; head.castShadow = true;
-  const armG = new THREE.BoxGeometry(0.38, 1.45, 0.38);
-  const arm1 = new THREE.Mesh(armG, stoneM); arm1.position.set(-1.0, 1.5, 0); arm1.castShadow = true;
-  const arm2 = arm1.clone(); arm2.position.x = 1.0;
-  const legG = new THREE.BoxGeometry(0.42, 0.9, 0.42);
-  const leg1 = new THREE.Mesh(legG, stoneD); leg1.position.set(-0.4, 0.45, 0); leg1.castShadow = true;
-  const leg2 = leg1.clone(); leg2.position.x = 0.4;
-  const eyeM = new THREE.MeshBasicMaterial({color:0x6ae8ff});
-  const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.03), eyeM); eye1.position.set(-0.14, 2.68, 0.29);
-  const eye2 = eye1.clone(); eye2.position.x = 0.14;
-  g.add(torso, head, arm1, arm2, leg1, leg2, eye1, eye2);
-  return {g, body:torso, baseY:1.6};
-}
-function buildBoss(){
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), flat(0x8a4fd0));
-  body.scale.set(1, 0.75, 1); body.position.y = 0.38; body.castShadow = true;
-  g.add(body);
-  const ew = new THREE.MeshBasicMaterial({color:0xffffff});
-  const eb = new THREE.MeshBasicMaterial({color:0x1a1a22});
-  for(const sx of [-0.16, 0.16]){
-    const w = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), ew); w.position.set(sx, 0.48, 0.42);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eb); b.position.set(sx, 0.48, 0.49);
-    g.add(w, b);
-  }
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 16), flat(0xffd23e));
-  crown.position.y = 1.02; crown.rotation.x = Math.PI/2;
-  g.add(crown);
-  for(let i=0;i<5;i++){
-    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 6), flat(0xffd23e));
-    const a = i/5*Math.PI*2;
-    sp.position.set(Math.cos(a)*0.28, 1.18, Math.sin(a)*0.28);
-    g.add(sp);
-  }
-  return {g, body, baseY:0.38};
-}
-
-function createEnemy(x, z, o={}){
-  const type = o.type || 'slime';
-  const lvl = o.lvl || 1;
-  const scale = o.scale || (type==='slime' ? rand(0.8, 1.3) + (lvl-1)*0.08 : 1);
-  const built =
-    type==='slime'    ? buildSlime(0x57b85c) :
-    type==='wolf'     ? buildWolf() :
-    type==='skeleton' ? buildSkeleton() :
-    type==='golem'    ? buildGolem() :
-                        buildBoss();
-  const g = built.g, body = built.body;
-  const B = {
-    slime:    { hp:26,  dmg:5,  spd:rand(2.1,2.8), xp:12,  atkR:1.4, barH:1.0,  barSc:Math.max(1,scale) },
-    wolf:     { hp:34,  dmg:7,  spd:rand(3.6,4.3), xp:18,  atkR:1.3, barH:1.15, barSc:1.3 },
-    skeleton: { hp:50,  dmg:10, spd:rand(1.7,2.1), xp:26,  atkR:1.6, barH:2.0,  barSc:1.2 },
-    golem:    { hp:150, dmg:14, spd:1.6,           xp:90,  atkR:2.3, barH:3.4,  barSc:1.8 },
-    boss:     { hp:320, dmg:12, spd:3.2,           xp:200, atkR:1.8, barH:4.2,  barSc:Math.max(1,scale) }
-  }[type];
-  const maxHp = Math.round(B.hp * TIER_HP[lvl-1]);
-  const e = {
-    g, body, type, lvl, scale,
-    hp:maxHp, maxHp,
-    dmg:Math.round(B.dmg * TIER_DMG[lvl-1]),
-    speed:B.spd,
-    xp:Math.round(B.xp * TIER_XP[lvl-1]),
-    aggroR:TIER_AGGRO[lvl-1], atkR:B.atkR, barH:B.barH,
-    x, z, ry:rand(0,6.28), atkCd:rand(0.5,1.5), aggro:false,
-    homeX:x, homeZ:z, wt:rand(1,4), tx:x, tz:z,
-    bob:rand(0,9), squash:0, dead:false, deathT:0,
-    baseY:built.baseY, amp:type==='slime'?0.1:type==='wolf'?0.06:0.03,
-    abilCd:6, summoned66:false, summoned33:false
-  };
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.13), new THREE.MeshBasicMaterial({color:0x0c1018}));
-  const fgG = new THREE.PlaneGeometry(1.1, 0.13); fgG.translate(0.55, 0, 0);
-  const fg = new THREE.Mesh(fgG, new THREE.MeshBasicMaterial({color:TIER_COLORS[lvl-1]}));
-  fg.position.set(-0.55, 0, 0.01);
-  const bar = new THREE.Group(); bar.add(bg, fg);
-  bar.scale.setScalar(B.barSc);
-  scene.add(bar);
-  e.bar = bar; e.fgBar = fg;
-  enemies.push(e); scene.add(g);
-  if(type==='boss') bossRef = e;
-  return e;
-}
-
-/* мобам нельзя пересекать границу деревни */
-function mobTry(e, nx, nz){
-  if(Math.hypot(nx, nz) < VILLAGE.r - 0.6) return;   /* за стену не пускаем */
-  e.x = nx; e.z = nz;
-}
-
-function spawnPointFor(type, lvl, ringR){
-  for(let i=0;i<40;i++){
-    if(type==='skeleton'){
-      const a = rand(0,6.28), rr = rand(13, ringR ? ringR[1] : 38);
-      const x = RUINS.x+Math.cos(a)*rr, z = RUINS.z+Math.sin(a)*rr;
-      if(Math.hypot(x,z) > 80) continue;
-      if(Math.hypot(x,z) < VILLAGE.r + 2) continue;
-      if(dist2D(x,z,player.x,player.z) < 18) continue;
-      return {x, z};
-    }
-    const r0 = ringR ? ringR[0] : 24, r1 = ringR ? ringR[1] : 70;
-    const a = rand(0,6.28), r = rand(r0, r1), x = Math.cos(a)*r, z = Math.sin(a)*r;
-    if(Math.hypot(x,z) < VILLAGE.r + 2) continue;
-    if(dist2D(x,z,RUINS.x,RUINS.z) < 12) continue;
-    if(dist2D(x,z,player.x,player.z) < 20) continue;
-    return {x, z};
-  }
-  return null;
-}
-
-/* план расстановки: тип, уровень, количество, кольцо радиусов от деревни */
-const SPAWN_PLAN = [
-  { type:'slime',    lvl:1, n:10, r:[VILLAGE.r+1, 32] },
-  { type:'slime',    lvl:2, n:6,  r:[30, 46] },
-  { type:'wolf',     lvl:2, n:5,  r:[30, 48] },
-  { type:'wolf',     lvl:3, n:5,  r:[44, 60] },
-  { type:'skeleton', lvl:3, n:6,  r:[46, 64] },
-  { type:'skeleton', lvl:4, n:5,  r:[56, 78] },
-  { type:'golem',    lvl:4, n:3,  r:[52, 74] }
-];
-
-function initEnemies(){
-  for(const e of enemies){ scene.remove(e.g); scene.remove(e.bar); }
-  enemies = [];
-  for(const p of SPAWN_PLAN)
-    for(let i=0;i<p.n;i++){
-      const pt = spawnPointFor(p.type, p.lvl, p.r);
-      if(pt) createEnemy(pt.x, pt.z, {type:p.type, lvl:p.lvl});
-    }
-  createEnemy(GOLEM_POS.x, GOLEM_POS.z, {type:'golem', lvl:4});
-  createEnemy(RUINS.x+2, RUINS.z+4.5, {type:'boss', lvl:5, scale:3});
-}
-
-/* ================= БОЙ ================= */
-function gainXp(n){
-  player.xp += n;
-  while(player.xp >= player.xpNeed){
-    player.xp -= player.xpNeed;
-    player.xpNeed = Math.round(player.xpNeed*1.4);
-    player.lvl++; player.maxHp += 12; player.hp = player.maxHp;
-    player.maxMana += 8; player.mana = player.maxMana;
-    player.dmgBonus += 3;
-    msg('Уровень '+player.lvl+'! Здоровье, мана и урон выросли');
-    sfx(440, 880, 0.3, 'triangle', 0.15);
-    burst(new THREE.Vector3(player.x, playerG.position.y+1.2, player.z), 0xffd76a, 14, 4);
-  }
-  updateHud();
-}
-function doHit(){
-  const w = WEAPONS[player.weapon];
-  if(w.kind==='cast') return;
-  for(const e of enemies){
-    if(e.dead) continue;
-    const dx=e.x-player.x, dz=e.z-player.z;
-    if(Math.hypot(dx,dz) < w.range && Math.abs(angDiff(Math.atan2(dx,dz), player.ry)) < 1.3)
-      hitEnemy(e, w.dmg + player.dmgBonus + Math.round(rand(0,4)));
-  }
-}
-function castFireball(){
-  const dirX = Math.sin(player.ry), dirZ = Math.cos(player.ry);
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8),
-    new THREE.MeshStandardMaterial({color:0xffb347, emissive:0xff5a00, emissiveIntensity:2.5, flatShading:true}));
-  m.position.set(player.x + dirX*0.8, playerG.position.y + 1.7, player.z + dirZ*0.8);
-  const light = new THREE.PointLight(0xff7a2a, 10, 7, 2);
-  m.add(light);
-  scene.add(m);
-  fireballs.push({m, vx:dirX*16, vz:dirZ*16, life:2.4, trailT:0});
-  sfx(300, 700, 0.25, 'sawtooth', 0.16);
-}
-function explodeFireball(fb){
-  const px = fb.m.position.x, pz = fb.m.position.z, py = fb.m.position.y;
-  burst(new THREE.Vector3(px, py, pz), 0xff8a2a, 20, 7);
-  burst(new THREE.Vector3(px, py, pz), 0xffd23e, 10, 5);
-  sfx(90, 30, 0.45, 'sawtooth', 0.3);
-  const base = WEAPONS.staff.dmg + player.dmgBonus;
-  for(const e of enemies){
-    if(e.dead) continue;
-    const d = dist2D(e.x, e.z, px, pz);
-    if(d < 2.8){
-      const dmg = Math.round((d < 1.0 ? base : base*0.6) + rand(0,4));
-      hitEnemy(e, dmg);
-    }
-  }
-  scene.remove(fb.m);
-}
-function hitEnemy(e, dmg){
-  e.hp -= dmg; e.aggro = true;
-  if(e.type==='boss' && bossbarEl.style.display!=='block') bossbarEl.style.display='block';
-  popText(new THREE.Vector3(e.x, e.g.position.y + 1.2*e.scale, e.z), '-'+dmg, 'dmg');
-  burst(new THREE.Vector3(e.x, e.g.position.y + 0.6*e.scale, e.z), 0x57b85c, 6, 4);
-  const dx=e.x-player.x, dz=e.z-player.z, d=Math.hypot(dx,dz)||1;
-  mobTry(e, e.x + dx/d*0.7, e.z + dz/d*0.7);
-  if(e.type==='slime') e.squash = 0.25;
-  sfx(200, 90, 0.1, 'square', 0.18);
-  if(e.hp <= 0) killEnemy(e);
-}
-function killEnemy(e){
-  e.dead = true; e.deathT = 0.3;
-  gainXp(e.xp);
-  killCounts[e.type] = (killCounts[e.type]||0)+1;
-  if(e.type==='skeleton' && sideState===1){
-    sideKills++;
-    if(sideKills >= 3){ sideState = 2; msg('Побочное задание готово! Вернитесь к знахарке Миле', 4000); }
-    updateQuest();
-  }
-  const n = e.type==='boss' ? 8 : e.type==='golem' ? 5 : 1 + (Math.random()<0.4 ? 1 : 0);
-  for(let i=0;i<n;i++) dropLoot(e.x+rand(-0.6,0.6), e.z+rand(-0.6,0.6), 'coin');
-  if(Math.random()<0.25) dropLoot(e.x+rand(-0.5,0.5), e.z+rand(-0.5,0.5), 'heart');
-  sfx(300, 50, 0.3, 'sine', 0.2);
-  if(e.type==='boss') bossDefeated();
-  else checkQuestProgress();
-}
-function bossDefeated(){
-  if(questIdx===4){ questIdx = 5; questActive = false; questReady = false; }
-  updateQuest();
-  bossbarEl.style.display = 'none';
-  msg('Король Слизней повержен! Долина спасена!', 5000);
-  burst(new THREE.Vector3(bossRef.x, bossRef.g.position.y+2, bossRef.z), 0xd06aff, 26, 8);
-  setTimeout(()=>{
-    if(gameState!=='play') return;
-    gameState = 'win';
-    showOverlay('Победа!',
-      'Король Слизней обращён в слизь. Долина Осколков свободна.<br>Уровень Лир: <b>'+player.lvl+'</b>',
-      'Продолжить', ()=>{ gameState='play'; overlayEl.style.display='none'; });
-  }, 1400);
-}
-function damagePlayer(dmg, src){
-  if(player.invuln>0 || gameState!=='play') return;
-  player.hp -= dmg; player.invuln = 0.8; flashT = 0.7; shakeT = 0.35;
-  sfx(160, 55, 0.3, 'sawtooth', 0.22);
-  popText(new THREE.Vector3(player.x, playerG.position.y+2, player.z), '-'+dmg, 'dmg');
-  if(src){
-    const dx=player.x-src.x, dz=player.z-src.z, d=Math.hypot(dx,dz)||1;
-    const nx = player.x + dx/d*1.2, nz = player.z + dz/d*1.2;
-    player.x = nx; player.z = nz;
-  }
-  if(player.hp <= 0){ player.hp = 0; die(); }
-  updateHud();
-}
-function die(){
-  gameState = 'dead';
-  sfx(300, 40, 0.8, 'sawtooth', 0.25);
-  showOverlay('Лира пала в бою…',
-    'Но героиня — та, кто встаёт.<br>Достигнут уровень: <b>'+player.lvl+'</b>',
-    'Возродиться', ()=>{
-      player.hp = player.maxHp; player.mana = player.maxMana;
-      player.x = 0; player.z = 6; player.invuln = 2;
-      for(const e of enemies){
-        e.aggro = false; e.x = e.homeX; e.z = e.homeZ;
-        if(e.type==='boss' || e.type==='golem') e.hp = e.maxHp;
-      }
-      bossbarEl.style.display = 'none';
-      gameState = 'play'; overlayEl.style.display = 'none';
-      updateHud();
-    });
-}
-
-/* ================= ЛУТ, ЧАСТИЦЫ, ОСКОЛКИ ================= */
-const coinGeo  = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 12);
-const coinMat  = new THREE.MeshStandardMaterial({color:0xffd23e, metalness:0.7, roughness:0.3, emissive:0x8a6a10, flatShading:true});
-const heartGeo = new THREE.OctahedronGeometry(0.22);
-const heartMat = new THREE.MeshStandardMaterial({color:0xff4d6a, emissive:0x8a1030, flatShading:true});
-const partGeo  = new THREE.DodecahedronGeometry(0.09);
-const shardGeo = new THREE.OctahedronGeometry(0.3);
-const shardMat = new THREE.MeshStandardMaterial({color:0x7de8ff, emissive:0x1a8ab0, emissiveIntensity:1.4, flatShading:true});
-
-function dropLoot(x, z, kind){
-  const m = new THREE.Mesh(kind==='coin'?coinGeo:heartGeo, kind==='coin'?coinMat:heartMat);
-  m.rotation.x = Math.PI/2;
-  m.position.set(x, heightAt(x,z)+0.5, z);
-  scene.add(m);
-  drops.push({m, kind, x, z, t:rand(0,6), life:60});
-}
-function placeShards(){
-  for(let i=0;i<6;i++){
-    let x=0, z=0;
-    for(let k=0;k<40;k++){
-      const a=rand(0,6.28), r=rand(24,62);
-      x=Math.cos(a)*r; z=Math.sin(a)*r;
-      if(Math.hypot(x,z)<VILLAGE.r+2) continue;
-      if(dist2D(x,z,RUINS.x,RUINS.z)<13) continue;
-      if(dist2D(x,z,player.x,player.z)<14) continue;
-      break;
-    }
-    const m = new THREE.Mesh(shardGeo, shardMat);
-    const y = heightAt(x,z)+0.9;
-    m.position.set(x, y, z);
-    scene.add(m);
-    shards.push({m, x, z, y, ph:rand(0,6), taken:false});
-  }
-}
-function burst(pos, color, n=10, spread=5){
-  if(parts.length > 100) return;
-  for(let i=0;i<n;i++){
-    const m = new THREE.Mesh(partGeo, new THREE.MeshBasicMaterial({color, transparent:true}));
-    m.position.copy(pos);
-    parts.push({m, v:new THREE.Vector3(rand(-spread,spread), rand(2,7), rand(-spread,spread)), life:rand(0.4,0.8)});
-  }
-}
-function spawnWave(e){
-  msg('Король Слизней зовёт подмогу!', 2500);
-  sfx(120, 300, 0.4, 'sawtooth', 0.2);
-  for(let i=0;i<4;i++){
-    const a = i/4*Math.PI*2 + rand(0,0.5);
-    const x = e.x+Math.cos(a)*4, z = e.z+Math.sin(a)*4;
-    const s = createEnemy(x, z, {type:'slime', lvl:5, scale:rand(0.9,1.2)});
-    s.aggro = true;
-    burst(new THREE.Vector3(x, heightAt(x,z)+1, z), 0xd06aff, 8, 4);
-  }
-}
-function shockwave(e, color=0xd06aff, dmg=16){
-  const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40),
-    new THREE.MeshBasicMaterial({color, transparent:true, side:THREE.DoubleSide}));
-  m.rotation.x = -Math.PI/2;
-  m.position.set(e.x, heightAt(e.x,e.z)+0.3, e.z);
-  scene.add(m);
-  waves.push({m, r:1, speed:9, hitDone:false, dmg});
-  sfx(90, 40, 0.5, 'sawtooth', 0.25);
-}
-
-/* ================= РЕПЛИКИ NPC ================= */
-function talkToElder(){
-  if(questIdx >= QUESTS.length){
-    showDialog('Старейшина Борин',
-      'Долина свободна, Лира. Имя твоё будут помнить дольше, чем эти стены.<br><i>Все задания выполнены.</i>',
-      [{label:'До встречи'}]);
-    return;
-  }
-  const q = QUESTS[questIdx];
-  if(!questActive){
-    showDialog('Старейшина Борин', q.offer, [
-      {label:'Принимаю', cb:()=>{ acceptQuest(); msg('Новое задание принято', 2500); }},
-      {label:'Позже', sec:true}
-    ]);
-  } else if(questReady){
-    showDialog('Старейшина Борин',
-      'Славная работа! Держи заслуженную награду.',
-      [{label:'Получить награду', cb:()=>{
-        completeQuest();
-        if(questIdx < QUESTS.length){
-          const nq = QUESTS[questIdx];
-          showDialog('Старейшина Борин', nq.offer, [
-            {label:'Принимаю', cb:()=>{ acceptQuest(); msg('Новое задание принято', 2500); }},
-            {label:'Позже', sec:true}
-          ]);
-        }
-      }}]);
-  } else {
-    showDialog('Старейшина Борин',
-      q.text+' ('+Math.min(questHave(), q.need)+'/'+q.need+').<br>Возвращайся, когда закончишь.',
-      [{label:'Понял', sec:true}]);
-  }
-}
-function talkToHealer(){
-  if(sideState===0){
-    showDialog('Знахарка Мила',
-      'Лира, мертвецы у руин пугают даже травы — они вянут. Изгони трёх скелетов, и я поделюсь силой долины.',
-      [
-        {label:'Принимаю', cb:()=>{ sideState=1; sideKills=0; updateQuest(); msg('Побочное задание принято', 2500); }},
-        {label:'Позже', sec:true}
-      ]);
-  } else if(sideState===1){
-    showDialog('Знахарка Мила',
-      'Скелетов изгнано: '+Math.min(sideKills,3)+'/3.<br>Травы ждут тишины.',
-      [{label:'Понял', sec:true}]);
-  } else if(sideState===2){
-    showDialog('Знахарка Мила',
-      'Тишина вернулась, травы ожили. Вот амулет стойкости — он навсегда укрепит твоё здоровье.',
-      [{label:'Принять амулет', cb:()=>{
-        sideState = 3;
-        player.maxHp += 20; player.hp = Math.min(player.maxHp, player.hp + 20);
-        gainXp(40);
-        updateQuest();
-        msg('Амулет стойкости: +20 к максимуму здоровья', 4000);
-      }}]);
-  } else {
-    const canHeal = (player.hp < player.maxHp || player.mana < player.maxMana) && Date.now() >= healReadyAt;
-    showDialog('Знахарка Мила',
-      canHeal ? 'Ты выглядишь потрёпанной, сестра. Садись — отпоим травяным отваром.'
-              : 'Силы долины ещё не восполнены. Загляни позже.',
-      canHeal
-        ? [{label:'Полечить', cb:()=>{
-             player.hp = player.maxHp; player.mana = player.maxMana;
-             updateHud();
-             healReadyAt = Date.now() + 60000;
-             popText(new THREE.Vector3(player.x, playerG.position.y+2.2, player.z), 'Силы восстановлены', 'heal');
-             sfx(400, 900, 0.3, 'sine', 0.14);
-           }},
-           {label:'До встречи', sec:true}]
-        : [{label:'До встречи', sec:true}]);
-  }
-}
-
-/* ================= ВВОД ================= */
-const keys = {};
-addEventListener('keydown', e=>{
-  keys[e.code] = true;
-  if(e.code==='Space') e.preventDefault();
-  if(e.code==='Space') doAttack();
-  if(e.code==='KeyE') tryInteract();
-  if(e.code==='KeyI') toggleInv();
-  if(e.code==='Digit1') equipWeapon('sword');
-  if(e.code==='Digit2') equipWeapon('dagger');
-  if(e.code==='Digit3') equipWeapon('axe');
-  if(e.code==='Digit4') equipWeapon('staff');
-});
-addEventListener('keyup', e=>keys[e.code]=false);
-
-const stickZone=$('stickZone'), stickBase=$('stickBase'), stickKnob=$('stickKnob');
-let joyId=null, joyCX=0, joyCY=0, joyVX=0, joyVY=0;
-const camZone=$('camZone');
-let camId=null, camPX=0, camPY=0;
-let camYaw = Math.PI, camPitch = 0.45, camDist = 8;
-
-function joyShow(x, y){
-  stickBase.style.display = stickKnob.style.display = 'block';
-  stickBase.style.left = (x-55)+'px'; stickBase.style.top = (y-55)+'px';
-  stickKnob.style.left = (x-24)+'px'; stickKnob.style.top = (y-24)+'px';
-}
-function joyHide(){ stickBase.style.display = stickKnob.style.display = 'none'; joyVX = joyVY = 0; }
-
-document.addEventListener('touchstart', e=>{
-  ensureAudio();
-  if(overlayEl.contains(e.target) || invPanel.contains(e.target) || invBtn.contains(e.target) || dlgEl.contains(e.target)) return;
-  for(const t of e.changedTouches){
-    if(t.clientX < innerWidth*0.45 && joyId===null){
-      joyId = t.identifier; joyCX = t.clientX; joyCY = t.clientY;
-      joyShow(joyCX, joyCY);
-    } else if(camId===null && !btnAtk.contains(t.target) && !btnAct.contains(t.target)){
-      camId = t.identifier; camPX = t.clientX; camPY = t.clientY;
-    }
-  }
-  e.preventDefault();
-}, {passive:false});
-
-document.addEventListener('touchmove', e=>{
-  let handled = false;
-  for(const t of e.changedTouches){
-    if(t.identifier === joyId){
-      let dx = t.clientX-joyCX, dy = t.clientY-joyCY;
-      const d = Math.hypot(dx, dy), max = 48;
-      if(d > max){ dx = dx/d*max; dy = dy/d*max; }
-      joyVX = dx/max; joyVY = -dy/max;
-      stickKnob.style.left = (joyCX+dx-24)+'px';
-      stickKnob.style.top  = (joyCY+dy-24)+'px';
-      handled = true;
-    } else if(t.identifier === camId){
-      camYaw   -= (t.clientX-camPX)*0.007;
-      camPitch  = clamp(camPitch + (t.clientY-camPY)*0.005, 0.12, 1.15);
-      camPX = t.clientX; camPY = t.clientY;
-      handled = true;
-    }
-  }
-  if(handled) e.preventDefault();
-}, {passive:false});
-
-function touchEnd(e){
-  for(const t of e.changedTouches){
-    if(t.identifier === joyId){ joyId = null; joyHide(); }
-    if(t.identifier === camId) camId = null;
-  }
-}
-document.addEventListener('touchend', touchEnd, {passive:true});
-document.addEventListener('touchcancel', touchEnd, {passive:true});
-
-let mDown=false, mX=0, mY=0, mMoved=0;
-addEventListener('mousedown', e=>{ if(e.target.closest('.btn,#overlay,#invPanel,#invBtn,#dlg')) return; ensureAudio(); mDown=true; mX=e.clientX; mY=e.clientY; mMoved=0; });
-addEventListener('mousemove', e=>{
-  if(!mDown) return;
-  camYaw   -= (e.clientX-mX)*0.006;
-  camPitch  = clamp(camPitch + (e.clientY-mY)*0.005, 0.12, 1.15);
-  mMoved += Math.abs(e.clientX-mX)+Math.abs(e.clientY-mY);
-  mX = e.clientX; mY = e.clientY;
-});
-addEventListener('mouseup', e=>{
-  if(mDown && mMoved<8 && gameState==='play') doAttack();
-  mDown = false;
-});
-addEventListener('wheel', e=>{ camDist = clamp(camDist + e.deltaY*0.01, 4.5, 14); });
-
-function doAttack(){
-  if(gameState!=='play' || player.atkCd>0) return;
-  const w = WEAPONS[player.weapon];
-  if(w.kind==='cast'){
-    if(player.mana < w.manaCost){
-      msg('Не хватает маны! 💧 Она восстанавливается со временем', 2200);
-      sfx(200, 140, 0.18, 'sine', 0.08);
-      return;
-    }
-    player.mana -= w.manaCost;
-    updateHud();
-  }
-  player.atkCd = w.cd; player.atkDur = w.anim; player.atkT = w.anim; player.hitDone = false;
-  if(w.kind==='chop') sfx(140, 60, 0.3, 'sawtooth', 0.14);
-  else if(w.kind==='thrust') sfx(700, 250, 0.08, 'square', 0.09);
-  else if(w.kind==='cast') sfx(200, 500, 0.2, 'sine', 0.12);
-  else sfx(500, 200, 0.12, 'square', 0.1);
-}
-
-function tryInteract(){
-  if(gameState!=='play') return;
-  let best = null, bd = 3.0;
-  for(const n of npcs){
-    const d = dist2D(player.x, player.z, n.x, n.z);
-    if(d < bd){ bd = d; best = n; }
-  }
-  if(best){ best.talk(); return; }
-  if(dist2D(player.x, player.z, chestX, chestZ) < 2.6) openChest();
-}
-btnAtk.addEventListener('touchstart', e=>{ e.preventDefault(); e.stopPropagation(); ensureAudio(); doAttack(); }, {passive:false});
-btnAct.addEventListener('touchstart', e=>{ e.preventDefault(); e.stopPropagation(); tryInteract(); }, {passive:false});
-
-/* ================= ИГРОВОЙ ЦИКЛ ================= */
-const clock = new THREE.Clock();
-let fpsAcc = 0, fpsN = 0, fpsTimer = 0;
-
-function collide(px, pz, pr){
-  for(const o of obstacles){
-    const dx=px-o.x, dz=pz-o.z, d=Math.hypot(dx,dz), min=o.r+pr;
-    if(d < min && d > 0.001){ px += dx/d*(min-d); pz += dz/d*(min-d); }
-  }
-  const r = Math.hypot(px, pz);
-  if(r > 95){ px = px/r*95; pz = pz/r*95; }
-  return [px, pz];
-}
-
-function updatePlayer(dt){
-  if(player.mana < player.maxMana){
-    player.mana = Math.min(player.maxMana, player.mana + 4*dt);
-    updateHud();
-  }
-
-  let ix = 0, iz = 0;
-  if(keys['KeyW']||keys['ArrowUp'])    iz += 1;
-  if(keys['KeyS']||keys['ArrowDown'])  iz -= 1;
-  if(keys['KeyA']||keys['ArrowLeft'])  ix -= 1;
-  if(keys['KeyD']||keys['ArrowRight']) ix += 1;
-  ix += joyVX; iz += joyVY;
-  const il = Math.hypot(ix, iz);
-  player.moving = il > 0.15;
-
-  if(player.moving){
-    const s = Math.sin(camYaw), c = Math.cos(camYaw);
-    const fx=-s, fz=-c, rx=c, rz=-s;
-    let mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
-    const ml = Math.hypot(mx, mz);
-    if(ml > 1){ mx/=ml; mz/=ml; }
-    const sp = 5.2;
-    let nx = player.x + mx*sp*dt, nz = player.z + mz*sp*dt;
-    [nx, nz] = collide(nx, nz, 0.45);
-    player.x = nx; player.z = nz;
-    player.ry = lerpAng(player.ry, Math.atan2(mx, mz), 12*dt);
-    player.walkT += dt*9;
-  } else player.walkT = lerp(player.walkT, Math.round(player.walkT/Math.PI)*Math.PI, 10*dt);
-
-  playerG.position.set(player.x, heightAt(player.x, player.z), player.z);
-  playerG.rotation.y = player.ry;
-
-  const sw = Math.sin(player.walkT);
-  legL.rotation.x =  sw*0.7; legR.rotation.x = -sw*0.7;
-  armL.rotation.x = -sw*0.5;
-  if(player.atkT <= 0) armR.rotation.x = sw*0.5;
-  if(bangL){
-    const sway = Math.sin(player.walkT*0.7)*0.08;
-    bangL.rotation.z = 0.22 + sway;
-    bangR.rotation.z = -0.22 - sway;
-  }
-
-  if(player.atkCd > 0) player.atkCd -= dt;
-
-  if(player.atkT > 0){
-    player.atkT -= dt;
-    const p = 1 - Math.max(player.atkT, 0)/player.atkDur;
-    const kind = WEAPONS[player.weapon].kind;
-
-    if(kind === 'thrust'){
-      const th = Math.sin(p*Math.PI);
-      swordPivot.rotation.x = 1.1*th;
-      swordPivot.position.z = 0.55*th;
-      armR.rotation.x = 1.0*th;
-      if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
-    } else if(kind === 'chop'){
-      const chopP = p < 0.4 ? 0 : (p - 0.4)/0.6;
-      const e = chopP*chopP*(3 - 2*chopP);
-      swordPivot.rotation.x = lerp(-2.3, 1.2, e);
-      armR.rotation.x = lerp(-1.6, 0.7, e);
-      if(!player.hitDone && chopP > 0.45){ player.hitDone = true; doHit(); }
-    } else if(kind === 'cast'){
-      const th = Math.sin(p*Math.PI);
-      swordPivot.rotation.x = 0;
-      armR.rotation.x = -2.4*th;
-      if(!player.hitDone && p > 0.25){ player.hitDone = true; castFireball(); }
-    } else {
-      swordPivot.rotation.x = Math.sin(p*Math.PI)*2.3;
-      armR.rotation.x = Math.sin(p*Math.PI)*1.2;
-      if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
-    }
-  } else {
-    swordPivot.rotation.x = lerp(swordPivot.rotation.x, 0, 10*dt);
-    swordPivot.position.z = lerp(swordPivot.position.z, 0, 10*dt);
-  }
-
-  if(player.invuln > 0){
-    player.invuln -= dt;
-    playerG.visible = Math.floor(player.invuln*10)%2 === 0;
-  } else playerG.visible = true;
-}
-
-function updateFireballs(dt){
-  for(const fb of fireballs){
-    fb.life -= dt;
-    fb.m.position.x += fb.vx*dt;
-    fb.m.position.z += fb.vz*dt;
-    fb.m.position.y = heightAt(fb.m.position.x, fb.m.position.z) + 1.4 + Math.sin(fb.life*14)*0.08;
-    fb.trailT -= dt;
-    if(fb.trailT <= 0){
-      fb.trailT = 0.05;
-      if(parts.length < 90){
-        const p = new THREE.Mesh(partGeo, new THREE.MeshBasicMaterial({color:0xff8a2a, transparent:true}));
-        p.position.copy(fb.m.position);
-        parts.push({m:p, v:new THREE.Vector3(rand(-1,1), rand(0,1.5), rand(-1,1)), life:0.3});
-      }
-    }
-    let boom = false;
-    for(const e of enemies){
-      if(e.dead) continue;
-      if(dist2D(e.x, e.z, fb.m.position.x, fb.m.position.z) < 1.2*e.scale + 0.4){
-        boom = true; break;
-      }
-    }
-    if(boom || fb.life <= 0 || Math.hypot(fb.m.position.x, fb.m.position.z) > 96){
-      if(boom) explodeFireball(fb);
-      else scene.remove(fb.m);
-    }
-  }
-  fireballs = fireballs.filter(fb=>fb.life > 0);
-}
-
-function updateEnemies(dt){
-  const playerSafe = Math.hypot(player.x, player.z) < VILLAGE.r;
-
-  for(const e of enemies){
-    if(e.dead){
-      e.deathT -= dt;
-      e.g.scale.setScalar(Math.max(0.001, e.scale*e.deathT/0.3));
-      if(e.deathT <= 0){ scene.remove(e.g); scene.remove(e.bar); enemies.splice(enemies.indexOf(e), 1); }
-      continue;
-    }
-    e.bob += dt*5;
-    e.body.position.y = e.baseY + Math.abs(Math.sin(e.bob))*e.amp;
-    if(e.type==='slime'){
-      e.body.scale.y = 0.75*(1 - e.squash); e.body.scale.x = e.body.scale.z = 1 + e.squash*0.5;
-      e.squash = Math.max(0, e.squash - dt*2);
-    }
-
-    const dp = dist2D(e.x, e.z, player.x, player.z);
-    if(dp < e.aggroR) e.aggro = true;
-    if(dp > 28) e.aggro = false;
-    /* в деревне мобы теряют интерес к погоне */
-    if(playerSafe && e.aggro){
-      e.aggro = false;
-      if(dp < 20) msg('Стены деревни защищают — твари отступают', 1800);
-    }
-
-    if(e.aggro && gameState==='play'){
-      if(dp > e.atkR){
-        const dx=player.x-e.x, dz=player.z-e.z, d=Math.hypot(dx,dz)||1;
-        mobTry(e, e.x + dx/d*e.speed*dt, e.z + dz/d*e.speed*dt);
-        e.ry = lerpAng(e.ry, Math.atan2(dx, dz), 8*dt);
-      } else if(e.atkCd <= 0){
-        e.atkCd = 1.5;
-        damagePlayer(e.dmg, e);
-      }
-    } else {
-      e.wt -= dt;
-      if(e.wt <= 0){
-        e.wt = rand(2, 5);
-        const a = rand(0, 6.28), r = rand(2, 6);
-        e.tx = clamp(e.homeX+Math.cos(a)*r, -80, 80);
-        e.tz = clamp(e.homeZ+Math.sin(a)*r, -80, 80);
-      }
-      const dx=e.tx-e.x, dz=e.tz-e.z, d=Math.hypot(dx,dz);
-      if(d > 0.5){
-        mobTry(e, e.x + dx/d*e.speed*0.4*dt, e.z + dz/d*e.speed*0.4*dt);
-        e.ry = lerpAng(e.ry, Math.atan2(dx,dz), 5*dt);
-      }
-    }
-    if(e.atkCd > 0) e.atkCd -= dt;
-
-    if(e.type==='boss' && e.aggro){
-      e.abilCd -= dt;
-      if(e.abilCd <= 0){ e.abilCd = 6; shockwave(e, 0xd06aff, 16); }
-      if(e.hp < e.maxHp*0.66 && !e.summoned66){ e.summoned66 = true;
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.5, 4, 10), flat(cloth));
+  body.position.y = 1; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), flat(0xf2c9a0));
+  head.position.y = 1.6; head.castShadow = true;
+  g.add(
