@@ -21,6 +21,21 @@
     border:2px solid #ffd76a;box-shadow:0 0 10px rgba(255,215,106,.3)}
   #xpbar{width:110px;height:8px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
   #xpfill{height:100%;width:0%;background:linear-gradient(90deg,#57c7ff,#9a6bff)}
+  #invBtn{position:absolute;top:calc(66px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
+    width:46px;height:46px;font-size:22px}
+  #invPanel{position:absolute;top:calc(118px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
+    width:250px;display:none;pointer-events:auto;z-index:4}
+  #invPanel h3{margin:2px 0 8px;font-size:15px;color:#ffd76a;letter-spacing:.5px}
+  .wrow{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:9px;
+    padding:7px 9px;margin-bottom:7px;font-size:13px;line-height:1.4}
+  .wrow.eq{border-color:#ffd76a;box-shadow:0 0 8px rgba(255,215,106,.3)}
+  .wrow .wname{font-weight:bold;font-size:14px}
+  .wrow .wstat{color:#a8c4e0;font-size:12px}
+  .wrow button{float:right;margin-left:6px;padding:4px 10px;font-size:12px;font-family:inherit;
+    color:#1b1206;background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:7px;cursor:pointer;font-weight:bold}
+  .wrow button:disabled{background:rgba(255,255,255,.25);color:#888;cursor:default}
+  .wrow.locked{opacity:.55}
+  #invClose{position:absolute;top:4px;right:8px;color:#cfe0f5;cursor:pointer;font-size:15px}
   #quest{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));
     max-width:46vw;font-size:12.5px;line-height:1.4}
   #quest b{color:#ffd76a}
@@ -37,13 +52,14 @@
   #hpbar{height:14px;background:rgba(0,0,0,.55);border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.3)}
   #hpfill{height:100%;width:100%;background:linear-gradient(90deg,#e5484d,#ff8a5c);transition:width .2s}
   #hptext{text-align:center;font-size:12px;margin-top:3px;text-shadow:0 1px 2px #000}
+  #wname{position:absolute;bottom:calc(44px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    font-size:13px;color:#ffd76a;text-shadow:0 1px 3px #000;opacity:.9}
   #flash{position:absolute;inset:0;background:radial-gradient(circle,transparent 40%,rgba(200,0,0,.45));opacity:0}
   #pops{position:absolute;inset:0;overflow:hidden}
   .pop{position:absolute;font-weight:bold;font-size:16px;text-shadow:0 1px 3px #000;
     transform:translate(-50%,-50%);animation:rise 1s forwards}
   .pop.dmg{color:#ff6b6b}.pop.heal{color:#7dff8a}.pop.xp{color:#ffd76a}
   @keyframes rise{to{transform:translate(-50%,-160%);opacity:0}}
-  /* сенсорные органы управления */
   #stickZone{position:absolute;left:0;top:0;width:45%;height:100%;pointer-events:auto}
   #camZone{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto}
   #stickBase{position:absolute;width:110px;height:110px;border-radius:50%;
@@ -68,7 +84,6 @@
   #card p{color:#cfe0f5;font-size:14px;line-height:1.55;margin:6px 0}
   #card button{margin-top:14px;padding:11px 34px;font-size:16px;font-family:inherit;color:#1b1206;
     background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:10px;cursor:pointer;font-weight:bold}
-  .keys{color:#8fb7d8;font-size:12px;margin-top:10px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -77,11 +92,14 @@
     <div id="lvl">1</div>
     <div><div style="font-size:12px;margin-bottom:2px;opacity:.85">Опыт</div><div id="xpbar"><div id="xpfill"></div></div></div>
   </div>
+  <div id="invBtn" class="btn">🎒</div>
+  <div id="invPanel" class="panel"><div id="invClose">✕</div><h3>Инвентарь</h3><div id="invList"></div></div>
   <div id="quest" class="panel"></div>
   <div id="bossbar"><div id="bossname">КОРОЛЬ СЛИЗНЕЙ</div><div id="bossfillwrap"><div id="bossfill"></div></div></div>
   <div id="msg"></div>
   <div id="hint"></div>
   <div id="hpwrap"><div id="hpbar"><div id="hpfill"></div></div><div id="hptext"></div></div>
+  <div id="wname"></div>
   <div id="keys"></div>
   <div id="stickZone"></div><div id="camZone"></div>
   <div id="stickBase"></div><div id="stickKnob"></div>
@@ -100,7 +118,7 @@ import * as THREE from 'three';
 
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 
-/* ================= РЕНДЕР (настройки под iPhone) ================= */
+/* ================= РЕНДЕР ================= */
 const renderer = new THREE.WebGLRenderer({ antialias:!isTouch, powerPreference:'high-performance' });
 let resScale = 1;
 function applyRes(){
@@ -143,6 +161,13 @@ const lerpAng=(a,b,t)=>{let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-
 const angDiff=(a,b)=>{let d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;};
 const flat   = c=>new THREE.MeshStandardMaterial({color:c,roughness:0.85,flatShading:true});
 const dist2D = (ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
+
+/* ================= ОРУЖИЕ ================= */
+const WEAPONS = {
+  sword:  { name:'Меч',    dmg:12, cd:0.5,  anim:0.35, range:2.9, spd:'средний',  desc:'Надёжный клинок деревенского кузнеца' },
+  dagger: { name:'Кинжал', dmg:8,  cd:0.28, anim:0.22, range:2.4, spd:'быстрый',  desc:'Мал, да колет: бьёт часто и вблизи' },
+  axe:    { name:'Топор',  dmg:20, cd:0.95, anim:0.5,  range:3.3, spd:'медленный', desc:'Тяжёл, но сносит половину слизи за раз' }
+};
 
 /* ================= МИР ================= */
 const RUINS = { x:46, z:38 };
@@ -286,7 +311,7 @@ altar.position.set(RUINS.x, heightAt(RUINS.x,RUINS.z)+0.3, RUINS.z);
 altar.receiveShadow = true; scene.add(altar);
 obstacles.push({x:RUINS.x, z:RUINS.z, r:2.7});
 
-/* ---- сундук ---- */
+/* ---- сундук (кинжал) ---- */
 const chestX = 2.2, chestZ = 2.6;
 let chestOpen = false, chestLidT = 0;
 const chest = new THREE.Group();
@@ -301,6 +326,29 @@ const lidPivot = new THREE.Group();
   scene.add(chest); obstacles.push({x:chestX, z:chestZ, r:0.8});
 }
 
+/* ---- топор у руин (подбирается на подходе) ---- */
+const axeX = RUINS.x-9, axeZ = RUINS.z+2;
+let axeTaken = false;
+const axePick = new THREE.Group();
+{
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.95, 6), woodD);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.07), flat(0xb8c0cc));
+  head.position.set(0.2, -0.4, 0);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.09),
+    new THREE.MeshStandardMaterial({color:0xe8eef4, metalness:0.7, roughness:0.3}));
+  edge.position.set(0.42, -0.4, 0);
+  axePick.add(handle, head, edge);
+  axePick.rotation.z = Math.PI/2.2;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 24),
+    new THREE.MeshBasicMaterial({color:0xffd76a, transparent:true, opacity:0.5, side:THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI/2; ring.position.y = -0.5;
+  axePick.add(ring);
+  const glow = new THREE.PointLight(0xffd76a, 6, 5, 2);
+  axePick.add(glow);
+  axePick.position.set(axeX, heightAt(axeX,axeZ)+1.1, axeZ);
+  scene.add(axePick);
+}
+
 /* ================= ГЕРОЙ ================= */
 const playerG = new THREE.Group();
 const skinM = flat(0xf2c9a0), tunicM = flat(0x3a6fd8), pantsM = flat(0x2c3a5e);
@@ -309,6 +357,7 @@ const legR = legL.clone();
 const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), skinM);
 const armR = new THREE.Group();
 let swordPivot;
+const weaponMeshes = {};
 {
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.5, 4, 10), tunicM);
   body.position.y = 1.05; body.castShadow = true;
@@ -324,12 +373,44 @@ let swordPivot;
   const armMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), skinM);
   armMesh.position.y = -0.3;
   swordPivot = new THREE.Group(); swordPivot.position.y = -0.55;
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.0, 0.02),
-    new THREE.MeshStandardMaterial({color:0xd8dde8, metalness:0.7, roughness:0.3}));
-  blade.position.y = -0.55; blade.castShadow = true;
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.08), flat(0xd8a63e)); guard.position.y = -0.08;
-  const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), woodD); grip.position.y = 0.03;
-  swordPivot.add(blade, guard, grip);
+
+  { // меч
+    const g = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.0, 0.02),
+      new THREE.MeshStandardMaterial({color:0xd8dde8, metalness:0.7, roughness:0.3}));
+    blade.position.y = -0.55; blade.castShadow = true;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.08), flat(0xd8a63e)); guard.position.y = -0.08;
+    const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), woodD); grip.position.y = 0.03;
+    g.add(blade, guard, grip);
+    weaponMeshes.sword = g;
+  }
+  { // кинжал
+    const g = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.02),
+      new THREE.MeshStandardMaterial({color:0xc0c8d4, metalness:0.75, roughness:0.25}));
+    blade.position.y = -0.32; blade.castShadow = true;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.07), flat(0x9aa2ad)); guard.position.y = -0.06;
+    const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 6), flat(0x2c3a5e)); grip.position.y = 0.02;
+    g.add(blade, guard, grip);
+    weaponMeshes.dagger = g;
+  }
+  { // топор
+    const g = new THREE.Group();
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 6), woodD);
+    handle.position.y = -0.5; handle.castShadow = true;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.06), flat(0x9aa2ad));
+    head.position.set(0.17, -0.98, 0);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.08),
+      new THREE.MeshStandardMaterial({color:0xe8eef4, metalness:0.7, roughness:0.3}));
+    edge.position.set(0.36, -0.98, 0);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10), flat(0xd8a63e));
+    ring.position.set(0, -0.82, 0);
+    g.add(handle, head, edge, ring);
+    weaponMeshes.axe = g;
+  }
+  for(const k in weaponMeshes) weaponMeshes[k].visible = false;
+
+  swordPivot.add(weaponMeshes.sword, weaponMeshes.dagger, weaponMeshes.axe);
   armR.position.set(0.42, 1.5, 0);
   armR.add(armMesh, swordPivot);
   playerG.add(body, head, hair, eyeL, eyeR, legL, legR, armL, armR);
@@ -337,8 +418,22 @@ let swordPivot;
 }
 const player = {
   x:0, z:6, ry:Math.PI, hp:100, maxHp:100, lvl:1, xp:0, xpNeed:25,
-  dmg:12, atkCd:0, atkT:0, hitDone:true, invuln:0, walkT:0, moving:false
+  dmgBonus:0, weapon:'sword', weapons:['sword'],
+  atkCd:0, atkT:0, atkDur:0.35, hitDone:true, invuln:0, walkT:0, moving:false
 };
+function equipWeapon(w){
+  if(!player.weapons.includes(w)) return;
+  player.weapon = w;
+  for(const k in weaponMeshes) weaponMeshes[k].visible = (k===w);
+  $('wname').textContent = '⚔ ' + WEAPONS[w].name + ' · урон ' + (WEAPONS[w].dmg + player.dmgBonus);
+  renderInv();
+  sfx(600, 900, 0.12, 'triangle', 0.1);
+}
+function addWeapon(w){
+  if(player.weapons.includes(w)) return;
+  player.weapons.push(w);
+  renderInv();
+}
 
 /* ================= ЗВУК ================= */
 let AC = null;
@@ -363,9 +458,10 @@ const $ = id => document.getElementById(id);
 const overlayEl=$('overlay'), cardEl=$('card'), msgEl=$('msg'), hintEl=$('hint'),
       hpFill=$('hpfill'), hpText=$('hptext'), xpFill=$('xpfill'), lvlEl=$('lvl'),
       bossbarEl=$('bossbar'), bossFill=$('bossfill'), flashEl=$('flash'), popsEl=$('pops'),
-      btnAtk=$('btnAtk'), btnAct=$('btnAct'), keysEl=$('keys');
+      btnAtk=$('btnAtk'), btnAct=$('btnAct'), keysEl=$('keys'),
+      invBtn=$('invBtn'), invPanel=$('invPanel'), invList=$('invList'), invClose=$('invClose');
 
-keysEl.innerHTML = isTouch ? '' : 'WASD — ходьба · мышь — камера · клик/пробел — удар · E — действие';
+keysEl.innerHTML = isTouch ? '' : 'WASD — ходьба · мышь — камера · клик/пробел — удар · E — действие · I — инвентарь · 1/2/3 — оружие';
 
 function showOverlay(title, html, btn, cb){
   cardEl.innerHTML = '<h1>'+title+'</h1>'+html+'<button>'+btn+'</button>';
@@ -399,6 +495,34 @@ function popText(pos, text, cls){
   popsEl.appendChild(el);
   setTimeout(()=>el.remove(), 1000);
 }
+
+/* ---------- инвентарь ---------- */
+function renderInv(){
+  const order = ['sword','dagger','axe'];
+  invList.innerHTML = order.map(k=>{
+    const w = WEAPONS[k], own = player.weapons.includes(k), eq = player.weapon===k;
+    if(!own) return '<div class="wrow locked"><span class="wname">'+w.name+'</span> — ещё не найден</div>';
+    return '<div class="wrow'+(eq?' eq':'')+'">'+
+      '<span class="wname">'+w.name+'</span>'+
+      (eq?' <span style="color:#ffd76a">✓ в руке</span>':'')+
+      '<button data-w="'+k+'"'+(eq?' disabled':'')+'>'+(eq?'Экипирован':'Взять')+'</button>'+
+      '<div class="wstat">Урон '+w.dmg+' + бонус ('+(w.dmg+player.dmgBonus)+') · темп: '+w.spd+
+      '<br>Дистанция: '+w.range.toFixed(1)+'<br><span style="opacity:.8">'+w.desc+'</span></div></div>';
+  }).join('');
+  invList.querySelectorAll('button[data-w]').forEach(b=>{
+    b.onclick = ()=>{ equipWeapon(b.dataset.w); };
+    b.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); equipWeapon(b.dataset.w); }, {passive:false});
+  });
+}
+function toggleInv(force){
+  const show = force!==undefined ? force : invPanel.style.display!=='block';
+  invPanel.style.display = show ? 'block' : 'none';
+  if(show) renderInv();
+}
+invBtn.addEventListener('click', ()=>toggleInv());
+invBtn.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); toggleInv(); }, {passive:false});
+invClose.addEventListener('click', ()=>toggleInv(false));
+invClose.addEventListener('touchend', e=>{ e.preventDefault(); e.stopPropagation(); toggleInv(false); }, {passive:false});
 
 /* ================= ВРАГИ ================= */
 let enemies = [], waves = [], drops = [], parts = [];
@@ -480,7 +604,7 @@ function gainXp(n){
   while(player.xp >= player.xpNeed){
     player.xp -= player.xpNeed;
     player.xpNeed = Math.round(player.xpNeed*1.4);
-    player.lvl++; player.maxHp += 12; player.hp = player.maxHp; player.dmg += 3;
+    player.lvl++; player.maxHp += 12; player.hp = player.maxHp; player.dmgBonus += 3;
     msg('Уровень '+player.lvl+'! Здоровье и урон выросли');
     sfx(440, 880, 0.3, 'triangle', 0.15);
     burst(new THREE.Vector3(player.x, playerG.position.y+1.2, player.z), 0xffd76a, 14, 4);
@@ -488,11 +612,12 @@ function gainXp(n){
   updateHud();
 }
 function doHit(){
+  const w = WEAPONS[player.weapon];
   for(const e of enemies){
     if(e.dead) continue;
     const dx=e.x-player.x, dz=e.z-player.z;
-    if(Math.hypot(dx,dz) < 2.9 && Math.abs(angDiff(Math.atan2(dx,dz), player.ry)) < 1.3)
-      hitEnemy(e, player.dmg + Math.round(rand(0,4)));
+    if(Math.hypot(dx,dz) < w.range && Math.abs(angDiff(Math.atan2(dx,dz), player.ry)) < 1.3)
+      hitEnemy(e, w.dmg + player.dmgBonus + Math.round(rand(0,4)));
   }
 }
 function hitEnemy(e, dmg){
@@ -580,7 +705,7 @@ function burst(pos, color, n=10, spread=5){
     parts.push({m, v:new THREE.Vector3(rand(-spread,spread), rand(2,7), rand(-spread,spread)), life:rand(0.4,0.8)});
   }
 }
-function spawnWave(e){ // босс вызывает подмогу
+function spawnWave(e){
   msg('Король Слизней зовёт подмогу!', 2500);
   sfx(120, 300, 0.4, 'sawtooth', 0.2);
   for(let i=0;i<4;i++){
@@ -611,9 +736,10 @@ function updateQuest(){
 function openChest(){
   if(chestOpen) return;
   chestOpen = true; chestLidT = 0.001;
-  player.dmg += 8; player.maxHp += 20; player.hp = player.maxHp;
+  addWeapon('dagger');
+  player.maxHp += 20; player.hp = player.maxHp;
   updateHud();
-  msg('Клинок освящён! Урон +8, здоровье +20', 4000);
+  msg('В сундуке — кинжал! Откройте 🎒 и возьмите в руку', 4500);
   sfx(300, 900, 0.5, 'triangle', 0.2);
   burst(chest.position.clone().add(new THREE.Vector3(0, 1, 0)), 0xffd76a, 18, 5);
 }
@@ -625,6 +751,10 @@ addEventListener('keydown', e=>{
   if(e.code==='Space') e.preventDefault();
   if(e.code==='Space') doAttack();
   if(e.code==='KeyE') tryInteract();
+  if(e.code==='KeyI') toggleInv();
+  if(e.code==='Digit1') equipWeapon('sword');
+  if(e.code==='Digit2') equipWeapon('dagger');
+  if(e.code==='Digit3') equipWeapon('axe');
 });
 addEventListener('keyup', e=>keys[e.code]=false);
 
@@ -645,8 +775,8 @@ function joyHide(){ stickBase.style.display = stickKnob.style.display = 'none'; 
 
 document.addEventListener('touchstart', e=>{
   ensureAudio();
-  // Касание по оверлею меню не перехватываем: иначе iOS не сгенерирует клик по кнопке
-  if(overlayEl.contains(e.target)) return;
+  // UI-элементы не перехватываем: иначе iOS не сгенерирует клик по их кнопкам
+  if(overlayEl.contains(e.target) || invPanel.contains(e.target) || invBtn.contains(e.target)) return;
   for(const t of e.changedTouches){
     if(t.clientX < innerWidth*0.45 && joyId===null){
       joyId = t.identifier; joyCX = t.clientX; joyCY = t.clientY;
@@ -690,7 +820,7 @@ document.addEventListener('touchcancel', touchEnd, {passive:true});
 
 /* мышь — для проверки на компьютере */
 let mDown=false, mX=0, mY=0, mMoved=0;
-addEventListener('mousedown', e=>{ if(e.target.closest('.btn,#overlay')) return; ensureAudio(); mDown=true; mX=e.clientX; mY=e.clientY; mMoved=0; });
+addEventListener('mousedown', e=>{ if(e.target.closest('.btn,#overlay,#invPanel,#invBtn')) return; ensureAudio(); mDown=true; mX=e.clientX; mY=e.clientY; mMoved=0; });
 addEventListener('mousemove', e=>{
   if(!mDown) return;
   camYaw   -= (e.clientX-mX)*0.006;
@@ -706,7 +836,8 @@ addEventListener('wheel', e=>{ camDist = clamp(camDist + e.deltaY*0.01, 4.5, 14)
 
 function doAttack(){
   if(gameState!=='play' || player.atkCd>0) return;
-  player.atkCd = 0.5; player.atkT = 0.35; player.hitDone = false;
+  const w = WEAPONS[player.weapon];
+  player.atkCd = w.cd; player.atkDur = w.anim; player.atkT = w.anim; player.hitDone = false;
   sfx(500, 200, 0.12, 'square', 0.1);
 }
 function tryInteract(){
@@ -764,7 +895,7 @@ function updatePlayer(dt){
   if(player.atkCd > 0) player.atkCd -= dt;
   if(player.atkT > 0){
     player.atkT -= dt;
-    const p = 1 - Math.max(player.atkT, 0)/0.35;
+    const p = 1 - Math.max(player.atkT, 0)/player.atkDur;
     swordPivot.rotation.x = -Math.sin(p*Math.PI)*2.3;
     armR.rotation.x = -Math.sin(p*Math.PI)*1.2;
     if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
@@ -815,7 +946,6 @@ function updateEnemies(dt){
     }
     if(e.atkCd > 0) e.atkCd -= dt;
 
-    /* способности босса */
     if(e.kind==='boss' && e.aggro){
       e.waveCd -= dt;
       if(e.waveCd <= 0){ e.waveCd = 6; shockwave(e); }
@@ -832,7 +962,6 @@ function updateEnemies(dt){
     e.bar.visible = e.aggro;
   }
 
-  /* респавн слизней */
   respawnT -= dt;
   if(respawnT <= 0){
     respawnT = 12;
@@ -840,7 +969,6 @@ function updateEnemies(dt){
     if(alive < 12 && questStep < 2){ const p = spawnPoint(); if(p) createEnemy(p.x, p.z, {scale:rand(0.8,1.3)}); }
   }
 
-  /* ударные волны */
   for(const w of waves){
     w.r += w.speed*dt;
     w.m.scale.setScalar(w.r);
@@ -858,7 +986,7 @@ function updateItems(dt){
     d.t += dt; d.life -= dt;
     d.m.rotation.z += dt*3;
     const dp = dist2D(d.x, d.z, player.x, player.z);
-    if(dp < 2.4){ // магнит
+    if(dp < 2.4){
       const dx=player.x-d.x, dz=player.z-d.z, dd=Math.hypot(dx,dz)||1;
       d.x += dx/dd*8*dt; d.z += dz/dd*8*dt;
     }
@@ -870,6 +998,20 @@ function updateItems(dt){
     } else if(d.life <= 0) scene.remove(d.m);
   }
   drops = drops.filter(d=>d.life > 0);
+
+  /* подбор топора у руин */
+  if(!axeTaken && dist2D(player.x, player.z, axeX, axeZ) < 1.6){
+    axeTaken = true;
+    scene.remove(axePick);
+    addWeapon('axe');
+    msg('Найден боевой топор! Урон 20 — откройте 🎒 и возьмите в руку', 4500);
+    sfx(200, 700, 0.4, 'triangle', 0.2);
+    burst(axePick.position.clone(), 0xffd76a, 14, 4);
+  }
+  if(!axeTaken){
+    axePick.rotation.y += dt*1.5;
+    axePick.position.y = heightAt(axeX, axeZ) + 1.1 + Math.sin(performance.now()/500)*0.08;
+  }
 
   for(const p of parts){
     p.life -= dt;
@@ -908,15 +1050,16 @@ function updateCamera(dt){
 }
 
 function updateHudFrame(){
-  /* подсказка взаимодействия */
   const nearChest = dist2D(player.x, player.z, chestX, chestZ) < 2.6;
   btnAct.style.display = nearChest && !chestOpen ? 'flex' : 'none';
-  hintEl.textContent = nearChest && !chestOpen ? (isTouch ? '✋ — открыть сундук' : 'E — открыть сундук') : '';
+  let h = '';
+  if(nearChest && !chestOpen) h = isTouch ? '✋ — открыть сундук' : 'E — открыть сундук';
+  else if(!axeTaken && dist2D(player.x, player.z, axeX, axeZ) < 6) h = 'Рядом лежит топор…';
+  hintEl.textContent = h;
   if(flashT > 0){ flashT -= 0.05; flashEl.style.opacity = Math.max(0, flashT); }
   else flashEl.style.opacity = 0;
 }
 
-/* динамическое разрешение: если FPS низкий — снижаем чёткость */
 function adaptRes(dt){
   fpsAcc += dt; fpsN++; fpsTimer += dt;
   if(fpsTimer > 2){
@@ -952,11 +1095,12 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) clock.g
 initEnemies();
 updateQuest();
 updateHud();
+equipWeapon('sword');
 showOverlay('Долина Осколков',
   'Слизни захватили долину. Кровь героя, последний меч деревни и немного наглости — вот твоё снаряжение.<br><br>'+
   (isTouch
-    ? '<b>Слева</b> — джойстик ходьбы, <b>справа</b> — поворот камеры.<br><b>⚔</b> — удар, <b>✋</b> — взаимодействие.'
-    : '<b>WASD</b> — ходьба, <b>мышь</b> — камера, <b>клик/пробел</b> — удар, <b>E</b> — действие.'),
+    ? '<b>Слева</b> — джойстик ходьбы, <b>справа</b> — поворот камеры.<br><b>⚔</b> — удар, <b>✋</b> — взаимодействие, <b>🎒</b> — инвентарь.'
+    : '<b>WASD</b> — ходьба, <b>мышь</b> — камера, <b>клик/пробел</b> — удар, <b>E</b> — действие, <b>I</b> — инвентарь, <b>1/2/3</b> — оружие.'),
   'В путь', ()=>{
     gameState = 'play';
     overlayEl.style.display = 'none';
