@@ -369,7 +369,12 @@ keysEl.innerHTML = isTouch ? '' : 'WASD — ходьба · мышь — кам�
 
 function showOverlay(title, html, btn, cb){
   cardEl.innerHTML = '<h1>'+title+'</h1>'+html+'<button>'+btn+'</button>';
-  cardEl.querySelector('button').onclick = ()=>{ ensureAudio(); cb(); };
+  const b = cardEl.querySelector('button');
+  const go = ()=>{ ensureAudio(); cb(); };
+  b.onclick = go;
+  b.addEventListener('touchend', e=>{
+    e.preventDefault(); e.stopPropagation(); go();
+  }, {passive:false});
   overlayEl.style.display = 'flex';
 }
 let msgTimer;
@@ -640,11 +645,13 @@ function joyHide(){ stickBase.style.display = stickKnob.style.display = 'none'; 
 
 document.addEventListener('touchstart', e=>{
   ensureAudio();
+  // Касание по оверлею меню не перехватываем: иначе iOS не сгенерирует клик по кнопке
+  if(overlayEl.contains(e.target)) return;
   for(const t of e.changedTouches){
     if(t.clientX < innerWidth*0.45 && joyId===null){
       joyId = t.identifier; joyCX = t.clientX; joyCY = t.clientY;
       joyShow(joyCX, joyCY);
-    } else if(camId===null && !btnAtk.contains(t.target) && !btnAct.contains(t.target) && !overlayEl.contains(t.target)){
+    } else if(camId===null && !btnAtk.contains(t.target) && !btnAct.contains(t.target)){
       camId = t.identifier; camPX = t.clientX; camPY = t.clientY;
     }
   }
@@ -652,6 +659,7 @@ document.addEventListener('touchstart', e=>{
 }, {passive:false});
 
 document.addEventListener('touchmove', e=>{
+  let handled = false;
   for(const t of e.changedTouches){
     if(t.identifier === joyId){
       let dx = t.clientX-joyCX, dy = t.clientY-joyCY;
@@ -660,13 +668,15 @@ document.addEventListener('touchmove', e=>{
       joyVX = dx/max; joyVY = -dy/max;
       stickKnob.style.left = (joyCX+dx-24)+'px';
       stickKnob.style.top  = (joyCY+dy-24)+'px';
+      handled = true;
     } else if(t.identifier === camId){
       camYaw   -= (t.clientX-camPX)*0.007;
       camPitch  = clamp(camPitch + (t.clientY-camPY)*0.005, 0.12, 1.15);
       camPX = t.clientX; camPY = t.clientY;
+      handled = true;
     }
   }
-  e.preventDefault();
+  if(handled) e.preventDefault();
 }, {passive:false});
 
 function touchEnd(e){
@@ -674,10 +684,9 @@ function touchEnd(e){
     if(t.identifier === joyId){ joyId = null; joyHide(); }
     if(t.identifier === camId) camId = null;
   }
-  if(e.type==='touchcancel') e.preventDefault();
 }
-document.addEventListener('touchend', touchEnd, {passive:false});
-document.addEventListener('touchcancel', touchEnd, {passive:false});
+document.addEventListener('touchend', touchEnd, {passive:true});
+document.addEventListener('touchcancel', touchEnd, {passive:true});
 
 /* мышь — для проверки на компьютере */
 let mDown=false, mX=0, mY=0, mMoved=0;
@@ -736,7 +745,7 @@ function updatePlayer(dt){
     let mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
     const ml = Math.hypot(mx, mz);
     if(ml > 1){ mx/=ml; mz/=ml; }
-    const sp = player.speed = 5.2;
+    const sp = 5.2;
     let nx = player.x + mx*sp*dt, nz = player.z + mz*sp*dt;
     [nx, nz] = collide(nx, nz, 0.45);
     player.x = nx; player.z = nz;
