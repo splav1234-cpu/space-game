@@ -61,7 +61,7 @@
   #pops{position:absolute;inset:0;overflow:hidden}
   .pop{position:absolute;font-weight:bold;font-size:16px;text-shadow:0 1px 3px #000;
     transform:translate(-50%,-50%);animation:rise 1s forwards}
-  .pop.dmg{color:#ff6b6b}.pop.heal{color:#7dff8a}.pop.xp{color:#ffd76a}.pop.man{color:#7de8ff}
+  .pop.dmg{color:#ff6b6b}.pop.heal{color:#7dff8a}.pop.xp{color:#ffd76a}
   @keyframes rise{to{transform:translate(-50%,-160%);opacity:0}}
   #stickZone{position:absolute;left:0;top:0;width:45%;height:100%;pointer-events:auto;z-index:1}
   #camZone{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto;z-index:1}
@@ -425,74 +425,102 @@ function addNPC(name, x, z, cloth, hair, beard, talk){
   npcs.push({name, x, z, g, talk});
 }
 
-/* ================= ГЕРОЙ ================= */
+/* ================= ГЕРОИНЯ — магичка Лира ================= */
 const playerG = new THREE.Group();
-const skinM = flat(0xf2c9a0), tunicM = flat(0x3a6fd8), pantsM = flat(0x2c3a5e);
-const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.35, 4, 6), pantsM);
+const skinM = flat(0xf6d3b3), robeM = flat(0x6a4fd8), robeD = flat(0x4a36a8), trimM = flat(0xffd76a);
+const hairMCol = flat(0x8a4a2a);
+const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.3, 4, 6), skinM);
 const legR = legL.clone();
-const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), skinM);
+const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), robeM);
 const armR = new THREE.Group();
 let swordPivot;
 const weaponMeshes = {};
 {
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.5, 4, 10), tunicM);
-  body.position.y = 1.05; body.castShadow = true;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), skinM);
-  head.position.y = 1.75; head.castShadow = true;
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.285, 12, 10, 0, Math.PI*2, 0, Math.PI*0.55), flat(0x5a3a20));
-  hair.position.y = 1.78;
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({color:0x222222}));
-  eyeL.position.set(-0.1, 1.78, 0.24);
+  /* юбка-мантия */
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.58, 0.95, 10), robeM);
+  skirt.position.y = 0.58; skirt.castShadow = true;
+  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.585, 0.585, 0.08, 10), trimM);
+  hem.position.y = 0.14;
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.5, 4, 10), robeM);
+  torso.position.y = 1.2; torso.castShadow = true;
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.045, 6, 14), trimM);
+  belt.position.y = 0.98; belt.rotation.x = Math.PI/2;
+  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09),
+    new THREE.MeshStandardMaterial({color:0x7de8ff, emissive:0x1a8ab0, emissiveIntensity:1.5, flatShading:true}));
+  chestGem.position.set(0, 1.32, 0.26);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), skinM);
+  head.position.y = 1.82; head.castShadow = true;
+  /* причёска: шапочка волос + длинные пряди + хвост */
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.275, 12, 10, 0, Math.PI*2, 0, Math.PI*0.58), hairMCol);
+  hairCap.position.y = 1.85;
+  const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.09, 0.75, 8), hairMCol);
+  hairBack.position.set(0, 1.42, -0.18); hairBack.rotation.x = -0.15;
+  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.55, 4, 6), hairMCol);
+  tail.position.set(0.1, 1.15, -0.3); tail.rotation.set(0.35, 0, -0.25);
+  const scrunchie = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.02, 6, 10), trimM);
+  scrunchie.position.set(0.09, 1.45, -0.28); scrunchie.rotation.x = 0.4;
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), new THREE.MeshBasicMaterial({color:0x27354a}));
+  eyeL.position.set(-0.1, 1.85, 0.22);
   const eyeR = eyeL.clone(); eyeR.position.x = 0.1;
-  legL.position.set(-0.15, 0.35, 0); legR.position.set(0.15, 0.35, 0);
-  armL.position.set(-0.42, 1.45, 0);
-  const armMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), skinM);
+  const blushM = new THREE.MeshBasicMaterial({color:0xf2a08a, transparent:true, opacity:0.55});
+  const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), blushM);
+  blushL.scale.set(1, 0.6, 0.5); blushL.position.set(-0.17, 1.76, 0.2);
+  const blushR = blushL.clone(); blushR.position.x = 0.17;
+  legL.position.set(-0.14, 0.28, 0); legR.position.set(0.14, 0.28, 0);
+  armL.position.set(-0.42, 1.48, 0); armL.rotation.z = 0.2;
+
+  const armMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 6), robeM);
   armMesh.position.y = -0.3;
   swordPivot = new THREE.Group(); swordPivot.position.y = -0.55;
 
+  /* оружие: клинок направлен ВВЕРХ от рукояти */
   { // меч
     const g = new THREE.Group();
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.0, 0.02),
       new THREE.MeshStandardMaterial({color:0xd8dde8, metalness:0.7, roughness:0.3}));
-    blade.position.y = -0.55; blade.castShadow = true;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.08), flat(0xd8a63e)); guard.position.y = -0.08;
-    const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), woodD); grip.position.y = 0.03;
-    g.add(blade, guard, grip);
+    blade.position.y = 0.55; blade.castShadow = true;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 4),
+      new THREE.MeshStandardMaterial({color:0xd8dde8, metalness:0.7, roughness:0.3}));
+    tip.position.y = 1.1; tip.rotation.x = Math.PI;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.08), trimM); guard.position.y = 0.06;
+    const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), woodD); grip.position.y = -0.05;
+    const pom   = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), trimM); pom.position.y = -0.15;
+    g.add(blade, tip, guard, grip, pom);
     weaponMeshes.sword = g;
   }
   { // кинжал
     const g = new THREE.Group();
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.02),
       new THREE.MeshStandardMaterial({color:0xc0c8d4, metalness:0.75, roughness:0.25}));
-    blade.position.y = -0.32; blade.castShadow = true;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.07), flat(0x9aa2ad)); guard.position.y = -0.06;
-    const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 6), flat(0x2c3a5e)); grip.position.y = 0.02;
+    blade.position.y = 0.32; blade.castShadow = true;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.07), flat(0x9aa2ad)); guard.position.y = 0.05;
+    const grip  = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 6), robeD); grip.position.y = -0.03;
     g.add(blade, guard, grip);
     weaponMeshes.dagger = g;
   }
-  { // топор
+  { // топор: лезвие сверху
     const g = new THREE.Group();
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 6), woodD);
-    handle.position.y = -0.5; handle.castShadow = true;
+    handle.position.y = 0.5; handle.castShadow = true;
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.06), flat(0x9aa2ad));
-    head.position.set(0.17, -0.98, 0);
+    head.position.set(0.17, 0.98, 0);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.08),
       new THREE.MeshStandardMaterial({color:0xe8eef4, metalness:0.7, roughness:0.3}));
-    edge.position.set(0.36, -0.98, 0);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10), flat(0xd8a63e));
-    ring.position.set(0, -0.82, 0);
+    edge.position.set(0.36, 0.98, 0);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10), trimM);
+    ring.position.set(0, 0.82, 0);
     g.add(handle, head, edge, ring);
     weaponMeshes.axe = g;
   }
-  { // посох
+  { // посох: сфера наверху
     const g = new THREE.Group();
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.25, 6), woodD);
-    shaft.position.y = -0.55; shaft.castShadow = true;
+    shaft.position.y = 0.55; shaft.castShadow = true;
     const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8),
       new THREE.MeshStandardMaterial({color:0xffb347, emissive:0xff5a00, emissiveIntensity:2.5, flatShading:true}));
-    orb.position.y = -1.2;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 6, 12), flat(0xd8a63e));
-    ring.position.y = -1.2; ring.rotation.x = Math.PI/2;
+    orb.position.y = 1.25;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 6, 12), trimM);
+    ring.position.y = 1.25; ring.rotation.x = Math.PI/2;
     g.add(shaft, orb, ring);
     weaponMeshes.staff = g;
   }
@@ -501,7 +529,8 @@ const weaponMeshes = {};
   swordPivot.add(weaponMeshes.sword, weaponMeshes.dagger, weaponMeshes.axe, weaponMeshes.staff);
   armR.position.set(0.42, 1.5, 0);
   armR.add(armMesh, swordPivot);
-  playerG.add(body, head, hair, eyeL, eyeR, legL, legR, armL, armR);
+  playerG.add(skirt, hem, torso, belt, chestGem, head, hairCap, hairBack, tail, scrunchie,
+              eyeL, eyeR, blushL, blushR, legL, legR, armL, armR);
   scene.add(playerG);
 }
 const player = {
@@ -641,7 +670,7 @@ function showDialog(name, html, buttons){
 /* ================= КВЕСТЫ ================= */
 const QUESTS = [
   { target:'slime', need:5,
-    offer:'Слизни расплодились в долине. Уничтожь пятерых — и деревня сможет выйти из домов.',
+    offer:'Лира! Слизни расплодились в долине. Уничтожь пятерых — и деревня сможет выйти из домов.',
     text:'Истребите слизней в долине', done:'Слизни усмирены',
     reward(){ gainXp(30); } },
   { target:null, need:4, collect:true,
@@ -657,7 +686,7 @@ const QUESTS = [
     text:'Одолейте Каменного Голема на тракте к руинам', done:'Голем повержен',
     reward(){ player.dmgBonus += 5; updateHud(); } },
   { target:'boss', need:1, final:true,
-    offer:'Всё сложилось. Король Слизней гнездится у древних руин — победи его, и долина будет свободна.',
+    offer:'Всё сложилось, Лира. Король Слизней гнездится у древних руин — победи его, и долина будет свободна.',
     text:'Победите Короля Слизней у древних руин', done:'Король Слизней повержен',
     reward(){} }
 ];
@@ -920,7 +949,7 @@ function castFireball(){
   const dirX = Math.sin(player.ry), dirZ = Math.cos(player.ry);
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8),
     new THREE.MeshStandardMaterial({color:0xffb347, emissive:0xff5a00, emissiveIntensity:2.5, flatShading:true}));
-  m.position.set(player.x + dirX*0.8, playerG.position.y + 1.4, player.z + dirZ*0.8);
+  m.position.set(player.x + dirX*0.8, playerG.position.y + 1.7, player.z + dirZ*0.8);
   const light = new THREE.PointLight(0xff7a2a, 10, 7, 2);
   m.add(light);
   scene.add(m);
@@ -980,7 +1009,7 @@ function bossDefeated(){
     if(gameState!=='play') return;
     gameState = 'win';
     showOverlay('Победа!',
-      'Король Слизней обращён в слизь. Долина Осколков свободна.<br>Твой уровень: <b>'+player.lvl+'</b>',
+      'Король Слизней обращён в слизь. Долина Осколков свободна.<br>Уровень Лир: <b>'+player.lvl+'</b>',
       'Продолжить', ()=>{ gameState='play'; overlayEl.style.display='none'; });
   }, 1400);
 }
@@ -999,8 +1028,8 @@ function damagePlayer(dmg, src){
 function die(){
   gameState = 'dead';
   sfx(300, 40, 0.8, 'sawtooth', 0.25);
-  showOverlay('Вы пали в бою…',
-    'Но герой — тот, кто встаёт.<br>Достигнут уровень: <b>'+player.lvl+'</b>',
+  showOverlay('Лира пала в бою…',
+    'Но героиня — та, кто встаёт.<br>Достигнут уровень: <b>'+player.lvl+'</b>',
     'Возродиться', ()=>{
       player.hp = player.maxHp; player.mana = player.maxMana;
       player.x = 0; player.z = 6; player.invuln = 2;
@@ -1081,7 +1110,7 @@ function shockwave(e, color=0xd06aff, dmg=16){
 function talkToElder(){
   if(questIdx >= QUESTS.length){
     showDialog('Старейшина Борин',
-      'Долина свободна, герой. Имя твоё будут помнить дольше, чем эти стены.<br><i>Все задания выполнены.</i>',
+      'Долина свободна, Лира. Имя твоё будут помнить дольше, чем эти стены.<br><i>Все задания выполнены.</i>',
       [{label:'До встречи'}]);
     return;
   }
@@ -1113,7 +1142,7 @@ function talkToElder(){
 function talkToHealer(){
   if(sideState===0){
     showDialog('Знахарка Мила',
-      'Мертвецы у руин пугают даже травы — они вянут. Изгони трёх скелетов, и я поделюсь силой долины.',
+      'Лира, мертвецы у руин пугают даже травы — они вянут. Изгони трёх скелетов, и я поделюсь силой долины.',
       [
         {label:'Принимаю', cb:()=>{ sideState=1; sideKills=0; updateQuest(); msg('Побочное задание принято', 2500); }},
         {label:'Позже', sec:true}
@@ -1135,7 +1164,7 @@ function talkToHealer(){
   } else {
     const canHeal = (player.hp < player.maxHp || player.mana < player.maxMana) && Date.now() >= healReadyAt;
     showDialog('Знахарка Мила',
-      canHeal ? 'Ты выглядишь потрёпанным. Садись — отпоим травяным отваром.'
+      canHeal ? 'Ты выглядишь потрёпанной, сестра. Садись — отпоим травяным отваром.'
               : 'Силы долины ещё не восполнены. Загляни позже.',
       canHeal
         ? [{label:'Полечить', cb:()=>{
@@ -1284,7 +1313,6 @@ function collide(px, pz, pr){
 }
 
 function updatePlayer(dt){
-  /* реген маны */
   if(player.mana < player.maxMana){
     player.mana = Math.min(player.maxMana, player.mana + 4*dt);
     updateHud();
@@ -1318,8 +1346,8 @@ function updatePlayer(dt){
 
   const sw = Math.sin(player.walkT);
   legL.rotation.x =  sw*0.7; legR.rotation.x = -sw*0.7;
-  armL.rotation.x = -sw*0.6;
-  if(player.atkT <= 0) armR.rotation.x = sw*0.6;
+  armL.rotation.x = -sw*0.5;
+  if(player.atkT <= 0) armR.rotation.x = sw*0.5;
 
   if(player.atkCd > 0) player.atkCd -= dt;
 
@@ -1329,32 +1357,39 @@ function updatePlayer(dt){
     const kind = WEAPONS[player.weapon].kind;
 
     if(kind === 'thrust'){
+      /* МЕЧ — укол из положения «клинок вверх»: оружие ложится вперёд */
       const th = Math.sin(p*Math.PI);
-      swordPivot.rotation.x = -0.95*th;
-      swordPivot.position.z = -0.8*th;
-      armR.rotation.x = -1.15*th;
+      swordPivot.rotation.x = 1.1*th;
+      swordPivot.position.z = 0.55*th;
+      armR.rotation.x = 1.0*th;
       if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
     } else if(kind === 'chop'){
+      /* ТОПОР — заводится за спину (клинок вверх), затем рубит сверху */
       const chopP = p < 0.4 ? 0 : (p - 0.4)/0.6;
       const e = chopP*chopP*(3 - 2*chopP);
-      swordPivot.rotation.x = lerp(-2.4, 1.0, e);
-      armR.rotation.x = lerp(-1.7, 0.6, e);
+      swordPivot.rotation.x = lerp(-2.3, 1.2, e);
+      armR.rotation.x = lerp(-1.6, 0.7, e);
       if(!player.hitDone && chopP > 0.45){ player.hitDone = true; doHit(); }
     } else if(kind === 'cast'){
-      /* ПОСОХ — поднять и выстрелить фаерболом */
+      /* ПОСОХ — поднимается вертикально над головой */
       const th = Math.sin(p*Math.PI);
-      swordPivot.rotation.x = -2.1*th;
-      armR.rotation.x = -1.5*th;
+      swordPivot.rotation.x = 0;
+      armR.rotation.x = -2.4*th;
       if(!player.hitDone && p > 0.25){ player.hitDone = true; castFireball(); }
     } else {
-      swordPivot.rotation.x = -Math.sin(p*Math.PI)*2.3;
-      armR.rotation.x = -Math.sin(p*Math.PI)*1.2;
+      /* КИНЖАЛ — быстрый слэш */
+      swordPivot.rotation.x = Math.sin(p*Math.PI)*2.3;
+      armR.rotation.x = Math.sin(p*Math.PI)*1.2;
       if(!player.hitDone && p > 0.45){ player.hitDone = true; doHit(); }
     }
   } else {
+    /* боевая стойка: оружие всегда смотрит вверх */
     swordPivot.rotation.x = lerp(swordPivot.rotation.x, 0, 10*dt);
     swordPivot.position.z = lerp(swordPivot.position.z, 0, 10*dt);
   }
+
+  /* хвост покачивается при ходьбе */
+  playerG.children.forEach(()=>{});
 
   if(player.invuln > 0){
     player.invuln -= dt;
@@ -1367,7 +1402,7 @@ function updateFireballs(dt){
     fb.life -= dt;
     fb.m.position.x += fb.vx*dt;
     fb.m.position.z += fb.vz*dt;
-    fb.m.position.y = heightAt(fb.m.position.x, fb.m.position.z) + 1.2 + Math.sin(fb.life*14)*0.08;
+    fb.m.position.y = heightAt(fb.m.position.x, fb.m.position.z) + 1.4 + Math.sin(fb.life*14)*0.08;
     fb.trailT -= dt;
     if(fb.trailT <= 0){
       fb.trailT = 0.05;
@@ -1645,7 +1680,7 @@ updateQuest();
 updateHud();
 equipWeapon('sword');
 showOverlay('Долина Осколков',
-  'Слизни, волки и мертвецы захватили долину.<br>'+
+  'Магичка <b>Лира</b> выходит на тропу войны: слизни, волки и мертвецы захватили долину.<br>'+
   '<b>Поговорите со Старейшиной в деревне</b> — он выдаёт задания.<br>'+
   'Знахарка Мила предложит побочное и поможет здоровьем и маной.<br>'+
   'У алтаря в руинах спрятан <b>Посох огня</b> — ищите его перед боссом.<br><br>'+
