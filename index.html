@@ -59,9 +59,11 @@
   #dlgText{color:#cfe0f5;font-size:14px;line-height:1.5;min-height:40px}
   #dlgBtns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;justify-content:center}
   #dlgBtns button{padding:8px 18px;font-size:14px;color:#1b1206;background:linear-gradient(#ffd76a,#e0a93e);border:none;border-radius:8px;cursor:pointer;font-weight:bold}
+  #errbox{display:none;position:fixed;top:0;left:0;right:0;background:#8a1030;color:#fff;font-size:12px;padding:8px;z-index:99;white-space:pre-wrap}
 </style>
 </head>
 <body>
+<div id="errbox"></div>
 <div id="hud">
   <div id="topleft">
     <div id="lvl">1</div>
@@ -89,6 +91,12 @@
   <div id="overlay"><div id="card"></div></div>
   <div id="dlg"><div id="dlgCard"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgBtns"></div></div></div>
 </div>
+<script>
+window.addEventListener('error', function(e){
+  var d=document.getElementById('errbox');
+  if(d){ d.textContent='Ошибка: '+(e.message||e.type); d.style.display='block'; }
+});
+</script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
@@ -366,6 +374,12 @@ function buildNPC(cloth,hair){
   g.add(nL,nR,body,head,hm,eL,eR);
   return {g,legs:[nL,nR],ph:rand(0,9)};
 }
+function addNPC(name,x,z,cloth,hair,talk){
+  const b=buildNPC(cloth,hair);
+  b.g.position.set(x,heightAt(x,z),z);
+  scene.add(b.g); obstacles.push({x,z,r:0.55});
+  npcs.push({name,x,z,g:b.g,legs:b.legs,ph:b.ph,talk});
+}
 const animals=[];
 function buildChicken(){
   const g=new THREE.Group();
@@ -384,9 +398,9 @@ function buildSheep(){
   wool.rotation.x=Math.PI/2; wool.position.y=0.55; wool.castShadow=true;
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.13,8,6),flat(0x3a3230)); head.position.set(0,0.62,0.42);
   const lM=flat(0x3a3230);
-  for(const [lx,lz] of [[-0.16,0.24],[0.16,0.24],[-0.16,-0.24],[0.16,-0.24]]){
+  for(const p of [[-0.16,0.24],[0.16,0.24],[-0.16,-0.24],[0.16,-0.24]]){
     const l=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.05,0.4,5),lM);
-    l.position.set(lx,0.2,lz); g.add(l);
+    l.position.set(p[0],0.2,p[1]); g.add(l);
   }
   g.add(wool,head); return g;
 }
@@ -531,7 +545,7 @@ function gainArmor(slot,label){
   if(slot==='hat') hatMesh.visible=true;
   if(slot==='chest') chestMesh.visible=true;
   if(slot==='boots'){ bootL.visible=bootR.visible=true; }
-  msg(label+' — броня надета! 🛡 Защита: '+totalDefense(),4500);
+  msg(label+' — броня надета! Защита: '+totalDefense(),4500);
   updateHud(); renderInv();
 }
 let AC=null;
@@ -539,15 +553,16 @@ function ensureAudio(){
   if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
   if(AC&&AC.state==='suspended') AC.resume();
 }
-function sfx(f0,f1,dur,type='square',vol=0.12){
+function sfx(f0,f1,dur,type,vol){
   if(!AC) return;
+  type=type||'square'; vol=vol||0.12;
   const o=AC.createOscillator(), g=AC.createGain();
   o.type=type;
   o.frequency.setValueAtTime(f0,AC.currentTime);
   o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),AC.currentTime+dur);
   g.gain.setValueAtTime(vol,AC.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
-  o.connect(g).connect(AC.destination);
+  o.connect(g); g.connect(AC.destination);
   o.start(); o.stop(AC.currentTime+dur);
 }
 let musicOn=false, musicTimer=null, chordIdx=0, bellIdx=0;
@@ -574,16 +589,17 @@ function musicStep(){
   if(!musicOn||!AC) return;
   const t=AC.currentTime+0.05;
   playChord(CHORDS[chordIdx%CHORDS.length],t,3.2,0.028);
-  if(chordIdx%2===0) playBell(BELLS[bellIdx++%BELLS.length],t+1.4);
+  if(chordIdx%2===0) playBell(BELLS[bellIdx%BELLS.length],t+1.4);
+  bellIdx++;
   chordIdx++; musicTimer=setTimeout(musicStep,3200);
 }
 function toggleMusic(){
   ensureAudio(); if(!AC) return;
   musicOn=!musicOn;
-  if(musicOn){ musicStep(); msg('🎵 Новогодняя музыка включена',2000); }
-  else { clearTimeout(musicTimer); msg('🎵 Музыка выключена',2000); }
+  if(musicOn){ musicStep(); msg('Новогодняя музыка включена',2000); }
+  else { clearTimeout(musicTimer); msg('Музыка выключена',2000); }
 }
-const $=id=>document.getElementById(id);
+const $=function(id){ return document.getElementById(id); };
 const overlayEl=$('overlay'),cardEl=$('card'),msgEl=$('msg'),hintEl=$('hint'),
   hpFill=$('hpfill'),hpText=$('hptext'),mpFill=$('mpfill'),xpFill=$('xpfill'),lvlEl=$('lvl'),
   bossbarEl=$('bossbar'),bossFill=$('bossfill'),popsEl=$('pops'),
@@ -596,15 +612,16 @@ const overlayEl=$('overlay'),cardEl=$('card'),msgEl=$('msg'),hintEl=$('hint'),
 function showOverlay(title,html,btn,cb){
   cardEl.innerHTML='<h1>'+title+'</h1>'+html+'<button>'+btn+'</button>';
   const b=cardEl.querySelector('button');
-  const go=()=>{ ensureAudio(); cb(); };
+  const go=function(){ ensureAudio(); cb(); };
   b.onclick=go;
-  b.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();go();},{passive:false});
+  b.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();go();},{passive:false});
   overlayEl.style.display='flex';
 }
 let msgTimer;
-function msg(text,dur=3200){
+function msg(text,dur){
+  if(dur===undefined) dur=3200;
   msgEl.innerHTML=text; msgEl.style.opacity=1;
-  clearTimeout(msgTimer); msgTimer=setTimeout(()=>msgEl.style.opacity=0,dur);
+  clearTimeout(msgTimer); msgTimer=setTimeout(function(){ msgEl.style.opacity=0; },dur);
 }
 function updateHud(){
   hpFill.style.width=(player.hp/player.maxHp*100)+'%';
@@ -622,12 +639,12 @@ function popText(pos,text,cls){
   el.style.left=((v.x*0.5+0.5)*innerWidth)+'px';
   el.style.top=((-v.y*0.5+0.5)*innerHeight)+'px';
   popsEl.appendChild(el);
-  setTimeout(()=>el.remove(),1000);
+  setTimeout(function(){ el.remove(); },1000);
 }
 function renderInv(){
   let html='<div style="color:#9fc0e8;font-size:12px;margin:2px 0 4px">Оружие</div>';
-  html+=['sword','dagger','axe','staff'].map(k=>{
-    const w=WEAPONS[k], own=player.weapons.includes(k), eq=player.weapon===k;
+  html+=['sword','dagger','axe','staff'].map(function(k){
+    const w=WEAPONS[k], own=player.weapons.indexOf(k)>=0, eq=player.weapon===k;
     if(!own) return '<div class="wrow locked"><b>'+w.name+'</b> — ещё не найден</div>';
     const mana=w.manaCost?'<br>Мана: '+w.manaCost:'';
     return '<div class="wrow'+(eq?' eq':'')+'"><b>'+w.name+'</b>'+(eq?' ✓':'')+
@@ -635,7 +652,7 @@ function renderInv(){
       '<div>Урон '+Math.round(w.dmg*skillDamageMult()+player.dmgBonus)+', дистанция '+w.range.toFixed(1)+mana+'</div></div>';
   }).join('');
   html+='<div style="color:#9fc0e8;font-size:12px;margin:8px 0 4px">Броня · защита '+totalDefense()+'</div>';
-  html+=ARMOR_ORDER.map(k=>{
+  html+=ARMOR_ORDER.map(function(k){
     const a=ARMOR[k];
     if(!armorOwned[k]) return '<div class="wrow locked"><b>'+a.name+'</b> — ещё не найдена</div>';
     const eq=armorWorn[k];
@@ -644,52 +661,52 @@ function renderInv(){
       '<div>'+ARMOR_SLOT[k]+': −'+a.def+' урона</div></div>';
   }).join('');
   invList.innerHTML=html;
-  invList.querySelectorAll('button[data-w]').forEach(b=>{
-    const go=()=>equipWeapon(b.dataset.w);
+  invList.querySelectorAll('button[data-w]').forEach(function(b){
+    const go=function(){ equipWeapon(b.dataset.w); };
     b.onclick=go;
-    b.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();go();},{passive:false});
+    b.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();go();},{passive:false});
   });
-  invList.querySelectorAll('button[data-a]').forEach(b=>{
-    const go=()=>equipArmor(b.dataset.a);
+  invList.querySelectorAll('button[data-a]').forEach(function(b){
+    const go=function(){ equipArmor(b.dataset.a); };
     b.onclick=go;
-    b.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();go();},{passive:false});
+    b.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();go();},{passive:false});
   });
 }
 function renderSkills(){
   let html='<div style="color:#9fc0e8;font-size:12px;margin:2px 0 6px">Свободных очков: <b style="color:#ffd76a">'+skillPoints+'</b></div>';
-  html+=SKILL_ORDER.map(k=>{
+  html+=SKILL_ORDER.map(function(k){
     const s=SKILLS[k], lv=skillLevels[k], maxed=lv>=MAX_SKILL;
     return '<div class="wrow'+(maxed?' eq':'')+'"><b>'+s.icon+' '+s.name+'</b> <span style="color:#7de8ff">'+lv+'/'+MAX_SKILL+'</span>'+
       (maxed?'':'<button data-s="'+k+'"'+(skillPoints<=0?' disabled':'')+'>+</button>')+
       '<div>'+s.desc+'</div></div>';
   }).join('');
   skillList.innerHTML=html;
-  skillList.querySelectorAll('button[data-s]').forEach(b=>{
-    const go=()=>learnSkill(b.dataset.s);
+  skillList.querySelectorAll('button[data-s]').forEach(function(b){
+    const go=function(){ learnSkill(b.dataset.s); };
     b.onclick=go;
-    b.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();go();},{passive:false});
+    b.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();go();},{passive:false});
   });
 }
 function toggleInv(force){
-  const show=force!==undefined?force:invPanel.style.display!=='block';
+  const show=(force!==undefined)?force:invPanel.style.display!=='block';
   invPanel.style.display=show?'block':'none';
   if(show){ skillPanel.style.display='none'; renderInv(); }
 }
 function toggleSkills(force){
-  const show=force!==undefined?force:skillPanel.style.display!=='block';
+  const show=(force!==undefined)?force:skillPanel.style.display!=='block';
   skillPanel.style.display=show?'block':'none';
   if(show){ invPanel.style.display='none'; renderSkills(); }
 }
-invBtn.addEventListener('click',()=>toggleInv());
-invBtn.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();toggleInv();},{passive:false});
-invClose.addEventListener('click',()=>toggleInv(false));
-invClose.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();toggleInv(false);},{passive:false});
-skillBtn.addEventListener('click',()=>toggleSkills());
-skillBtn.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();toggleSkills();},{passive:false});
-skillClose.addEventListener('click',()=>toggleSkills(false));
-skillClose.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();toggleSkills(false);},{passive:false});
-musicBtnEl.addEventListener('click',toggleMusic);
-musicBtnEl.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();toggleMusic();},{passive:false});
+invBtn.addEventListener('click',function(){ toggleInv(); });
+invBtn.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();toggleInv();},{passive:false});
+invClose.addEventListener('click',function(){ toggleInv(false); });
+invClose.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();toggleInv(false);},{passive:false});
+skillBtn.addEventListener('click',function(){ toggleSkills(); });
+skillBtn.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();toggleSkills();},{passive:false});
+skillClose.addEventListener('click',function(){ toggleSkills(false); });
+skillClose.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();toggleSkills(false);},{passive:false});
+musicBtnEl.addEventListener('click',function(){ toggleMusic(); });
+musicBtnEl.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();toggleMusic();},{passive:false});
 function learnSkill(k){
   if(skillPoints<=0||skillLevels[k]>=MAX_SKILL) return;
   skillPoints--; skillLevels[k]++;
@@ -701,21 +718,21 @@ function learnSkill(k){
 }
 function showDialog(name,html,buttons){
   dlgName.textContent=name; dlgText.innerHTML=html; dlgBtns.innerHTML='';
-  buttons.forEach(b=>{
+  buttons.forEach(function(b){
     const btn=document.createElement('button'); btn.textContent=b.label;
-    const go=()=>{ ensureAudio(); dlgEl.style.display='none'; if(gameState==='dialog') gameState='play'; if(b.cb) b.cb(); };
+    const go=function(){ ensureAudio(); dlgEl.style.display='none'; if(gameState==='dialog') gameState='play'; if(b.cb) b.cb(); };
     btn.onclick=go;
-    btn.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();go();},{passive:false});
+    btn.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();go();},{passive:false});
     dlgBtns.appendChild(btn);
   });
   gameState='dialog'; dlgEl.style.display='flex';
   sfx(300,500,0.1,'sine',0.08);
 }
 const QUESTS=[
-  {target:'slime',need:5,offer:'Лира! Слизни толкутся у ворот. Уничтожь пятерых.',text:'Истребите слизней (5)',done:'Слизни усмирены',reward(){gainXp(15);}},
-  {target:'wolf',need:4,offer:'Волки режут скот за стеной. Разбей стаю — четыре серых головы.',text:'Убейте волков (4)',done:'Стая разбита',reward(){gainXp(30);}},
-  {target:'golem',need:1,offer:'На тракте проснулся Каменный Голем. С него падёт старая кираса стража.',text:'Одолейте Каменного Голема',done:'Голем повержен',reward(){player.dmgBonus+=5;updateHud();}},
-  {target:'boss',need:1,final:true,offer:'Всё сложилось, Лира. Король Слизней гнездится у руин в пустыне — победи его.',text:'Победите Короля Слизней',done:'Король повержен',reward(){}}
+  {target:'slime',need:5,offer:'Лира! Слизни толкутся у ворот. Уничтожь пятерых.',text:'Истребите слизней (5)',done:'Слизни усмирены',reward:function(){gainXp(15);}},
+  {target:'wolf',need:4,offer:'Волки режут скот за стеной. Разбей стаю — четыре серых головы.',text:'Убейте волков (4)',done:'Стая разбита',reward:function(){gainXp(30);}},
+  {target:'golem',need:1,offer:'На тракте проснулся Каменный Голем. С него падёт старая кираса стража.',text:'Одолейте Каменного Голема',done:'Голем повержен',reward:function(){player.dmgBonus+=5;updateHud();}},
+  {target:'boss',need:1,final:true,offer:'Всё сложилось, Лира. Король Слизней гнездится у руин в пустыне — победи его.',text:'Победите Короля Слизней',done:'Король повержен',reward:function(){}}
 ];
 let questIdx=0, questActive=false, questReady=false;
 const killCounts={slime:0,wolf:0,skeleton:0,golem:0,boss:0};
@@ -730,6 +747,11 @@ function zoneLevelAt(x,z){
   if(r<58) return 3;
   return 4;
 }
+let enemies=[], waves=[], drops=[], parts=[], fireballs=[], shards=[], respawnQueue=[];
+const TIER_COLORS=[0x53d769,0xd7d753,0xffa04a,0xff5a5a,0xd06aff];
+const TIER_HP=[1.0,1.45,2.0,2.7,3.5], TIER_DMG=[1.0,1.35,1.75,2.2,2.7], TIER_XP=[0.7,1.0,1.4,1.9,2.5];
+const TIER_AGGRO=[11,12.5,14,15.5,17];
+const TIER_NAME=['1 уровень','2 уровень','3 уровень','4 уровень','5 уровень'];
 function updateQuest(){
   let html='';
   for(let i=0;i<questIdx;i++) html+='<div style="opacity:.55">✓ '+QUESTS[i].done+'</div>';
@@ -762,12 +784,7 @@ function completeQuest(){
   questIdx++; questActive=false; questReady=false;
   updateQuest();
 }
-let enemies=[], waves=[], drops=[], parts=[], fireballs=[], shards=[], respawnQueue=[];
 let bossRef=null, gameState='play', shakeT=0;
-const TIER_COLORS=[0x53d769,0xd7d753,0xffa04a,0xff5a5a,0xd06aff];
-const TIER_HP=[1.0,1.45,2.0,2.7,3.5], TIER_DMG=[1.0,1.35,1.75,2.2,2.7], TIER_XP=[0.7,1.0,1.4,1.9,2.5];
-const TIER_AGGRO=[11,12.5,14,15.5,17];
-const TIER_NAME=['1 уровень','2 уровень','3 уровень','4 уровень','5 уровень'];
 function buildSlime(col){
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.SphereGeometry(0.5,10,8),flat(col));
@@ -790,8 +807,9 @@ function buildWolf(){
   const eL=new THREE.Mesh(new THREE.SphereGeometry(0.035,6,6),eM); eL.position.set(-0.08,0.76,0.68);
   const eR=eL.clone(); eR.position.x=0.08;
   const pG=new THREE.CylinderGeometry(0.055,0.07,0.42,5), pM=flat(0x6e747e), paws=[];
-  for(const [lx,lz] of [[-0.16,0.3],[0.16,0.3],[-0.16,-0.3],[0.16,-0.3]]){
-    const p=new THREE.Mesh(pG,pM); p.position.set(lx,0.21,lz); p.castShadow=true; g.add(p); paws.push(p);
+  const spots=[[-0.16,0.3],[0.16,0.3],[-0.16,-0.3],[0.16,-0.3]];
+  for(const sp of spots){
+    const p=new THREE.Mesh(pG,pM); p.position.set(sp[0],0.21,sp[1]); p.castShadow=true; g.add(p); paws.push(p);
   }
   const tail=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.45,6),flat(0x8a8f98));
   tail.position.set(0,0.62,-0.55); tail.rotation.x=-Math.PI/2+0.5;
@@ -848,7 +866,8 @@ function buildBoss(){
   g.add(body,eL,eR,eL2,eR2,fL,fR,crown);
   return {g,body,baseY:0.38,feet:[fL,fR]};
 }
-function createEnemy(x,z,o={}){
+function createEnemy(x,z,o){
+  o=o||{};
   const type=o.type||'slime', lvl=o.lvl||1;
   const scale=o.scale||(type==='slime'?rand(0.8,1.3)+(lvl-1)*0.08:1);
   const built= type==='slime'?buildSlime(0x57b85c) : type==='wolf'?buildWolf()
@@ -916,9 +935,9 @@ function mobTry(e,nx,nz){
   e.x=nx; e.z=nz;
 }
 function scheduleRespawn(type,lvl){
-  const plan=SPAWN_PLAN.find(p=>p.type===type&&p.lvl===lvl);
+  const plan=SPAWN_PLAN.find(function(p){ return p.type===type&&p.lvl===lvl; });
   if(!plan) return;
-  respawnQueue.push({type,lvl,ring:plan.r,at:performance.now()/1000+rand(20,25)});
+  respawnQueue.push({type:type,lvl:lvl,ring:plan.r,at:performance.now()/1000+rand(20,25)});
 }
 function updateRespawn(){
   const now=performance.now()/1000;
@@ -938,7 +957,7 @@ function gainXp(n){
     player.lvl++; player.maxHp+=12; player.hp=player.maxHp;
     player.maxMana+=8; player.mana=player.maxMana; player.dmgBonus+=3;
     skillPoints++;
-    msg('Уровень '+player.lvl+'! ⚡ Очко навыка в копилке — откройте меню ⚡');
+    msg('Уровень '+player.lvl+'! ⚡ Очко навыка в копилке',3000);
     sfx(440,880,0.3,'triangle',0.15);
   }
   updateHud();
@@ -1012,11 +1031,11 @@ function bossDefeated(){
   if(bossbarEl) bossbarEl.style.display='none';
   msg('Король Слизней повержен! Долина спасена!',5000);
   if(bossRef) burst(new THREE.Vector3(bossRef.x,bossRef.g.position.y+2,bossRef.z),0xd06aff,26,8);
-  setTimeout(()=>{
+  setTimeout(function(){
     if(gameState!=='play') return;
     gameState='win';
     showOverlay('Победа!','Король Слизней повержен. Долина Осколков свободна.<br>Уровень Лир: <b>'+player.lvl+'</b>',
-      'Продолжить',()=>{gameState='play';overlayEl.style.display='none';});
+      'Продолжить',function(){gameState='play';overlayEl.style.display='none';});
   },1400);
 }
 function damagePlayer(dmg,src){
@@ -1036,7 +1055,7 @@ function die(){
   gameState='dead';
   sfx(300,40,0.8,'sawtooth',0.25);
   showOverlay('Лира пала в бою…','Но героиня — та, кто встаёт.<br>Уровень: <b>'+player.lvl+'</b>',
-    'Возродиться',()=>{
+    'Возродиться',function(){
       player.hp=player.maxHp; player.mana=player.maxMana;
       player.x=0; player.z=6; player.invuln=2;
       for(const e of enemies){
@@ -1062,7 +1081,8 @@ function dropLoot(x,z,kind){
   scene.add(m);
   drops.push({m,kind,x,z,t:rand(0,6),life:60});
 }
-function burst(pos,color,n=10,spread=5){
+function burst(pos,color,n,spread){
+  n=n||10; spread=spread||5;
   for(let i=0;i<n;i++){
     const m=new THREE.Mesh(partGeo,new THREE.MeshBasicMaterial({color,transparent:true}));
     m.position.copy(pos);
@@ -1099,17 +1119,17 @@ function talkToElder(){
   const q=QUESTS[questIdx];
   if(!questActive){
     showDialog('Старейшина Борин',q.offer,[
-      {label:'Принимаю',cb:()=>{questActive=true;questReady=false;checkQuestProgress();msg('Новое задание принято',2500);}},
+      {label:'Принимаю',cb:function(){questActive=true;questReady=false;checkQuestProgress();msg('Новое задание принято',2500);}},
       {label:'Позже'}
     ]);
   } else if(questReady){
     showDialog('Старейшина Борин','Славная работа! Держи награду.',[
-      {label:'Получить',cb:()=>{
+      {label:'Получить',cb:function(){
         completeQuest();
         if(questIdx<QUESTS.length){
           const nq=QUESTS[questIdx];
           showDialog('Старейшина Борин',nq.offer,[
-            {label:'Принимаю',cb:()=>{questActive=true;questReady=false;checkQuestProgress();msg('Новое задание принято',2500);}},
+            {label:'Принимаю',cb:function(){questActive=true;questReady=false;checkQuestProgress();msg('Новое задание принято',2500);}},
             {label:'Позже'}
           ]);
         }
@@ -1126,7 +1146,7 @@ function talkToHealer(){
   }
   if(player.hp<player.maxHp||player.mana<player.maxMana){
     showDialog('Знахарка Мила','Ты выглядишь потрёпанной, сестра. Отпоим травяным отваром.',[
-      {label:'Полечить',cb:()=>{
+      {label:'Полечить',cb:function(){
         player.hp=player.maxHp; player.mana=player.maxMana;
         updateHud();
         healReadyAt=Date.now()+60000;
@@ -1140,7 +1160,7 @@ function talkToHealer(){
   }
 }
 const keys={};
-addEventListener('keydown',e=>{
+addEventListener('keydown',function(e){
   keys[e.code]=true;
   if(e.code==='Space'){ e.preventDefault(); doAttack(); }
   if(e.code==='KeyE') tryInteract();
@@ -1152,11 +1172,11 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit3') equipWeapon('axe');
   if(e.code==='Digit4') equipWeapon('staff');
 });
-addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keyup',function(e){ keys[e.code]=false; });
 let joyId=null, joyCX=0, joyCY=0, joyVX=0, joyVY=0;
 let camId=null, camPX=0, camPY=0;
 let camYaw=Math.PI, camPitch=0.45, camDist=8;
-document.addEventListener('touchstart',e=>{
+document.addEventListener('touchstart',function(e){
   ensureAudio();
   if(overlayEl.contains(e.target)||invPanel.contains(e.target)||invBtn.contains(e.target)||
      skillPanel.contains(e.target)||skillBtn.contains(e.target)||
@@ -1173,7 +1193,7 @@ document.addEventListener('touchstart',e=>{
   }
   e.preventDefault();
 },{passive:false});
-document.addEventListener('touchmove',e=>{
+document.addEventListener('touchmove',function(e){
   let handled=false;
   for(const t of e.changedTouches){
     if(t.identifier===joyId){
@@ -1202,22 +1222,22 @@ function touchEnd(e){
 document.addEventListener('touchend',touchEnd,{passive:true});
 document.addEventListener('touchcancel',touchEnd,{passive:true});
 let mDown=false, mX=0, mY=0, mMoved=0;
-addEventListener('mousedown',e=>{
+addEventListener('mousedown',function(e){
   if(e.target.closest('#btnAtk,#btnAct,#overlay,#invPanel,#invBtn,#skillPanel,#skillBtn,#musicBtn,#dlg')) return;
   ensureAudio(); mDown=true; mX=e.clientX; mY=e.clientY; mMoved=0;
 });
-addEventListener('mousemove',e=>{
+addEventListener('mousemove',function(e){
   if(!mDown) return;
   camYaw-=(e.clientX-mX)*0.006;
   camPitch=clamp(camPitch+(e.clientY-mY)*0.005,0.12,1.15);
   mMoved+=Math.abs(e.clientX-mX)+Math.abs(e.clientY-mY);
   mX=e.clientX; mY=e.clientY;
 });
-addEventListener('mouseup',()=>{
+addEventListener('mouseup',function(){
   if(mDown&&mMoved<8&&gameState==='play') doAttack();
   mDown=false;
 });
-addEventListener('wheel',e=>{ camDist=clamp(camDist+e.deltaY*0.01,4.5,14); });
+addEventListener('wheel',function(e){ camDist=clamp(camDist+e.deltaY*0.01,4.5,14); });
 function doAttack(){
   if(gameState!=='play'||player.atkCd>0) return;
   const w=WEAPONS[player.weapon];
@@ -1245,12 +1265,12 @@ function tryInteract(){
     chestOpen=true; chestLidT=0.001;
     addWeapon('dagger');
     gainArmor('hat','В сундуке — шапка чародея!');
-    msg('Сундук открыт: кинжал + шапка чародея! Откройте 🎒',5000);
+    msg('Сундук открыт: кинжал + шапка чародея!',5000);
     sfx(300,900,0.5,'triangle',0.2);
   }
 }
-btnAtk.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();ensureAudio();doAttack();},{passive:false});
-btnAct.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();tryInteract();},{passive:false});
+btnAtk.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();ensureAudio();doAttack();},{passive:false});
+btnAct.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();tryInteract();},{passive:false});
 const clock=new THREE.Clock();
 function collide(px,pz,pr){
   for(const o of obstacles){
@@ -1279,8 +1299,8 @@ function updatePlayer(dt){
     const ml=Math.hypot(mx,mz);
     if(ml>1){ mx/=ml; mz/=ml; }
     const sp=5.2*skillSpeedMult();
-    const [nx,nz]=collide(player.x+mx*sp*dt,player.z+mz*sp*dt,0.45);
-    player.x=nx; player.z=nz;
+    const res=collide(player.x+mx*sp*dt,player.z+mz*sp*dt,0.45);
+    player.x=res[0]; player.z=res[1];
     player.ry=lerpAng(player.ry,Math.atan2(mx,mz),12*dt);
     player.walkT+=dt*9;
   }
@@ -1299,8 +1319,8 @@ function updatePlayer(dt){
       swordPivot.rotation.x=1.1*th; swordPivot.position.z=0.55*th; armR.rotation.x=1.0*th;
       if(!player.hitDone&&p>0.45){ player.hitDone=true; doHit(); }
     } else if(kind==='chop'){
-      const cp=p<0.4?0:(p-0.4)/0.6, e=cp*cp*(3-2*cp);
-      swordPivot.rotation.x=lerp(-2.3,1.2,e); armR.rotation.x=lerp(-1.6,0.7,e);
+      const cp=p<0.4?0:(p-0.4)/0.6, ee=cp*cp*(3-2*cp);
+      swordPivot.rotation.x=lerp(-2.3,1.2,ee); armR.rotation.x=lerp(-1.6,0.7,ee);
       if(!player.hitDone&&cp>0.45){ player.hitDone=true; doHit(); }
     } else if(kind==='cast'){
       const th=Math.sin(p*Math.PI);
@@ -1338,7 +1358,7 @@ function updateFireballs(dt){
       else scene.remove(fb.m);
     }
   }
-  fireballs=fireballs.filter(fb=>fb.life>0);
+  fireballs=fireballs.filter(function(fb){ return fb.life>0; });
 }
 function updateEnemies(dt){
   const playerSafe=Math.hypot(player.x,player.z)<VILLAGE.r;
@@ -1440,7 +1460,7 @@ function updateItems(dt){
       else { player.hp=Math.min(player.maxHp,player.hp+25); updateHud(); sfx(400,800,0.2,'sine',0.12); }
     } else if(d.life<=0) scene.remove(d.m);
   }
-  drops=drops.filter(d=>d.life>0);
+  drops=drops.filter(function(d){ return d.life>0; });
   for(const s of shards){
     if(s.taken) continue;
     s.m.rotation.y+=dt*2;
@@ -1478,7 +1498,7 @@ function updateItems(dt){
     p.m.material.opacity=clamp(p.life*2,0,1);
     if(p.life<=0) scene.remove(p.m);
   }
-  parts=parts.filter(p=>p.life>0);
+  parts=parts.filter(function(p){ return p.life>0; });
   for(const a of animals){
     a.wt-=dt;
     if(a.wt<=0){
@@ -1555,17 +1575,11 @@ function animate(){
   renderer.render(scene,camera);
 }
 renderer.setAnimationLoop(animate);
-addEventListener('resize',()=>{
+addEventListener('resize',function(){
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-function addNPC(name,x,z,cloth,hair,talk){
-  const b=buildNPC(cloth,hair);
-  b.g.position.set(x,heightAt(x,z),z);
-  scene.add(b.g); obstacles.push({x,z,r:0.55});
-  npcs.push({name,x,z,g:b.g,legs:b.legs,ph:b.ph,talk});
-}
 addNPC('Старейшина Борин',2.4,-2.2,0x6e4a8a,0xd8d8d8,talkToElder);
 addNPC('Знахарка Мила',-3.2,4.6,0x3f7a5e,0x7a4a28,talkToHealer);
 initEnemies();
@@ -1573,16 +1587,16 @@ placeShards();
 updateHud();
 updateQuest();
 equipWeapon('sword');
-showOverlay('Долина Осколков: Три биома',
+showOverlay('Долина Осколков',
   'Магичка <b>Лира</b> выходит на тропу войны.<br><br>'+
   '<b>Навыки:</b> за каждый уровень — очко ⚡. Вкладывайте в силу, здоровье, ману, скорость, защиту или крит (максимум 5 на навык).<br><br>'+
   'Три земли: пустыня с руинами и Королём, снежное царство и тропики. Деревня — безопасный оазис за частоколом.<br>'+
   'Броня: шапка (сундук), сапоги (у руин), кираса (падает с голема).<br>'+
-  'Мобы возрождаются через 20–25 секунд. Музыка 🎵 — тихая новогодняя.<br><br>'+
+  'Мобы возрождаются через 20–25 секунд.<br><br>'+
   (isTouch
     ? '<b>Слева</b> — джойстик, <b>справа</b> — камера.<br><b>⚔</b> — удар, <b>✋</b> — действие.'
     : '<b>WASD</b> — ходьба, <b>мышь</b> — камера, <b>клик/пробел</b> — удар, <b>E</b> — действие, <b>I</b> — инвентарь, <b>K</b> — навыки, <b>1-4</b> — оружие.'),
-  'В путь',()=>{
+  'В путь',function(){
     gameState='play';
     overlayEl.style.display='none';
     toggleMusic();
