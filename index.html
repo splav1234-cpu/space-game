@@ -96,7 +96,7 @@
 <script>
 window.addEventListener('error', function(e){
   var d=document.getElementById('errbox');
-  if(d){ d.textContent='Ошибка: '+(e.message||e.type); d.style.display='block'; }
+  if(d){ d.textContent='Ошибка: '+(e.message||e.type)+(e.lineno?' (строка '+e.lineno+')':''); d.style.display='block'; }
 });
 </script>
 <script type="importmap">
@@ -127,6 +127,7 @@ const lerpAng=(a,b,t)=>{let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-
 const angDiff=(a,b)=>{let d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;};
 const dist2D=(ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
 const flat=c=>new THREE.MeshStandardMaterial({color:c,roughness:0.85,flatShading:true});
+const $=function(id){ return document.getElementById(id); };
 const WEAPONS={
   sword:{name:'Меч',dmg:12,cd:0.42,anim:0.30,range:2.9,kind:'thrust'},
   dagger:{name:'Кинжал',dmg:8,cd:0.28,anim:0.22,range:2.4,kind:'slash'},
@@ -431,6 +432,7 @@ const armL=new THREE.Mesh(new THREE.CapsuleGeometry(0.09,0.4,4,6),robeM);
 const armR=new THREE.Group();
 let swordPivot, bangL=null, bangR=null;
 let eyeL=null, eyeR=null, mouthSmile=null, mouthOpen=null;
+let trailMesh=null;
 const weaponMeshes={};
 let hatMesh, chestMesh, bootL, bootR;
 {
@@ -563,430 +565,20 @@ let hatMesh, chestMesh, bootL, bootR;
   bootL.visible=bootR.visible=false;
   const trailGeo=new THREE.RingGeometry(0.8,2.1,24,1,Math.PI*1.1,Math.PI*0.8);
   const trailMat=new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
-  const trail=new THREE.Mesh(trailGeo,trailMat);
-  trail.rotation.x=-Math.PI/2;
-  trail.position.y=1.25;
-  trail.visible=false;
-  playerG.add(trail);
+  trailMesh=new THREE.Mesh(trailGeo,trailMat);
+  trailMesh.rotation.x=-Math.PI/2;
+  trailMesh.position.y=1.25;
+  trailMesh.visible=false;
+  playerG.add(trailMesh);
   swordPivot.add(weaponMeshes.sword,weaponMeshes.dagger,weaponMeshes.axe,weaponMeshes.staff);
   armR.position.set(0.42,1.5,0); armR.add(armMesh,swordPivot);
   playerG.add(skirt,torso,belt,head,eyeL,eyeR,bL,bR,blL,blR,nose,mouthSmile,mouthOpen,
               cap,bangL,bangR,tail,legL,legR,armL,armR,hatMesh,chestMesh,bootL,bootR);
   scene.add(playerG);
-  window.__trail=trail;
 }
 const player={x:0,z:6,ry:Math.PI,hp:100,maxHp:100,mana:100,maxMana:100,lvl:1,xp:0,xpNeed:25,
   dmgBonus:0,weapon:'sword',weapons:['sword'],atkCd:0,atkT:0,atkDur:0.35,hitDone:true,invuln:0,walkT:0};
 let blinkTimer=3, blinkT=0;
-  0.55,0.18); head.position.set(0,0.55,0.12);
-  g.add(wool,head); return g;
-}
-function addAnimal(fn,x,z){
-  const g=fn(); g.position.set(x,heightAt(x,z),z);
-  g.rotation.y=rand(0,6.28); scene.add(g);
-  animals.push({g,x,z,r:0.4,w:rand(0.8,1.2),t:rand(0,6.28)});
-}
-for(let i=0;i<12;i++) addAnimal(buildChicken,rand(-18,18),rand(-18,18));
-for(let i=0;i<6;i++) addAnimal(buildSheep,rand(-18,18),rand(-18,18));
-
-// --- HERO MODEL ---
-const hero = new THREE.Group();
-const hCol=new THREE.Color(0x3a2e25), hSkin=new THREE.Color(0xf2c9a0);
-const hLegM=flat(hCol.getHex()), hBodyM=flat(0x2a201c), hHeadM=flat(hSkin.getHex());
-const hHairM=flat(0x5a3a2a), hEyeM=new THREE.MeshBasicMaterial({color:0x222222});
-const hLegG=new THREE.CapsuleGeometry(0.11,0.48,4,6), hBodyG=new THREE.CapsuleGeometry(0.36,0.6,4,10);
-const hHeadG=new THREE.SphereGeometry(0.28,12,10), hHairG=new THREE.SphereGeometry(0.295,12,10,0,Math.PI*2,0,Math.PI*0.58);
-const hEyeG=new THREE.SphereGeometry(0.038,6,6);
-const hL=new THREE.Mesh(hLegG,hLegM), hR=hL.clone(); hL.position.set(-0.16,0.38,0); hR.position.set(0.16,0.38,0);
-const hB=new THREE.Mesh(hBodyG,hBodyM); hB.position.y=1.12;
-const hH=new THREE.Mesh(hHeadG,hHeadM); hH.position.y=1.82;
-const hHa=new THREE.Mesh(hHairG,hHairM); hHa.position.y=1.85;
-const hEl=new THREE.Mesh(hEyeG,hEyeM); hEl.position.set(-0.11,1.85,0.26);
-const hEr=hEl.clone(); hEr.position.x=0.11;
-hero.add(hL,hR,hB,hH,hHa,hEl,hEr);
-hero.position.set(0,heightAt(0,0),0);
-scene.add(hero);
-
-// --- CAMERA & INPUT ---
-const camOffset=new THREE.Vector3(0,3.8,4.2);
-const camTarget=new THREE.Vector3();
-const camSmooth=new THREE.Vector3();
-const moveDir=new THREE.Vector3();
-const lookDir=new THREE.Vector3();
-const input={up:0,down:0,left:0,right:0,atk:0,act:0,inv:0,skill:0,music:0};
-const keys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
-  ' ':'atk','Enter':'act','i':'inv','k':'skill','m':'music'};
-const touch={stick:{x:0,y:0},btnAtk:0,btnAct:0,btnInv:0,btnSkill:0,btnMusic:0};
-let isPaused=false, lastTime=performance.now();
-
-function onKeyDown(e){if(isPaused)return;const k=keys[e.key];if(k)input[k]=1;}
-function onKeyUp(e){const k=keys[e.key];if(k)input[k]=0;}
-function onTouchStart(e){
-  if(e.target.closest('#hud')||e.target.closest('#dlg'))return;
-  e.preventDefault();
-  const t=e.touches;
-  const r=document.body.getBoundingClientRect();
-  const x=t.clientX-r.left, y=t.clientY-r.top;
-  const bAtk=document.getElementById('btnAtk'), bAct=document.getElementById('btnAct');
-  const bInv=document.getElementById('invBtn'), bSk=document.getElementById('skillBtn'), bM=document.getElementById('musicBtn');
-  if(bAtk&&x>=bAtk.offsetLeft&&x<=bAtk.offsetLeft+bAtk.offsetWidth&&y>=bAtk.offsetTop&&y<=bAtk.offsetTop+bAtk.offsetHeight)touch.btnAtk=1;
-  else if(bAct&&x>=bAct.offsetLeft&&x<=bAct.offsetLeft+bAct.offsetWidth&&y>=bAct.offsetTop&&y<=bAct.offsetTop+bAct.offsetHeight)touch.btnAct=1;
-  else if(bInv&&x>=bInv.offsetLeft&&x<=bInv.offsetLeft+bInv.offsetWidth&&y>=bInv.offsetTop&&y<=bInv.offsetTop+bInv.offsetHeight)touch.btnInv=1;
-  else if(bSk&&x>=bSk.offsetLeft&&x<=bSk.offsetLeft+bSk.offsetWidth&&y>=bSk.offsetTop&&y<=bSk.offsetTop+bSk.offsetHeight)touch.btnSkill=1;
-  else if(bM&&x>=bM.offsetLeft&&x<=bM.offsetLeft+bM.offsetWidth&&y>=bM.offsetTop&&y<=bM.offsetTop+bM.offsetHeight)touch.btnMusic=1;
-  else if(x<=100&&y<=100){
-    const b=document.getElementById('stickBase'), k=document.getElementById('stickKnob');
-    if(b&&k){b.style.display='block';k.style.display='block';touch.stick.x=0;touch.stick.y=0;}
-  }
-}
-function onTouchMove(e){
-  e.preventDefault();
-  const t=e.touches;
-  const r=document.body.getBoundingClientRect();
-  const x=t.clientX-r.left, y=t.clientY-r.top;
-  const b=document.getElementById('stickBase'), k=document.getElementById('stickKnob');
-  if(b&&k&&b.style.display==='block'){
-    const cx=b.offsetLeft+b.offsetWidth/2, cy=b.offsetTop+b.offsetHeight/2;
-    const dx=x-cx, dy=y-cy, d=Math.hypot(dx,dy);
-    const max=b.offsetWidth/2;
-    if(d>max){const s=max/d;touch.stick.x=dx*s;touch.stick.y=dy*s;}
-    else{touch.stick.x=dx;touch.stick.y=dy;}
-    k.style.left=(b.offsetLeft+touch.stick.x-22)+'px';
-    k.style.top=(b.offsetTop+touch.stick.y-22)+'px';
-  }
-}
-function onTouchEnd(e){
-  e.preventDefault();
-  const b=document.getElementById('stickBase'), k=document.getElementById('stickKnob');
-  if(b&&k){b.style.display='none';k.style.display='none';touch.stick.x=0;touch.stick.y=0;}
-  touch.btnAtk=0; touch.btnAct=0; touch.btnInv=0; touch.btnSkill=0; touch.btnMusic=0;
-}
-window.addEventListener('keydown',onKeyDown);
-window.addEventListener('keyup',onKeyUp);
-window.addEventListener('touchstart',onTouchStart,{passive:false});
-window.addEventListener('touchmove',onTouchMove,{passive:false});
-window.addEventListener('touchend',onTouchEnd);
-
-// --- GAME STATE ---
-let hp=100, maxHp=100, mp=80, maxMp=80, xp=0, lvl=1, xpNext=100;
-let weapon='sword', isAttacking=false, atkTimer=0, atkAnim=0;
-let isBlocking=false, blockTimer=0;
-let blinkTimer=3, blinkT=0;
-const enemies=;
-const particles=;
-
-function addParticle(x,y,z,col,size=0.15,life=1.2,vel=new THREE.Vector3()){
-  particles.push({x,y,z,vx:vel.x,vy:vel.y,vz:vel.z,col,size,life,maxLife:life});
-}
-function spawnEnemy(x,z,type='slime'){
-  const g=new THREE.Group();
-  let m,geo;
-  if(type==='slime'){
-    geo=new THREE.IcosahedronGeometry(0.6,1); m=flat(0x3f9a4a);
-  } else if(type==='wolf'){
-    geo=new THREE.CapsuleGeometry(0.22,0.4,4,8); m=flat(0x5a4a3a);
-  } else {
-    geo=new THREE.BoxGeometry(0.5,0.5,0.5); m=flat(0x8a6a5a);
-  }
-  const mesh=new THREE.Mesh(geo,m); mesh.castShadow=true;
-  g.add(mesh); g.position.set(x,heightAt(x,z),z);
-  scene.add(g);
-  enemies.push({g,x,z,r:0.6,hp:20,maxHp:20,dmg:6,type,target:null,t:rand(0,6.28),w:rand(0.8,1.2)});
-}
-function spawnBoss(){
-  const g=new THREE.Group();
-  const geo=new THREE.IcosahedronGeometry(1.8,2);
-  const m=flat(0xa03ad6);
-  const mesh=new THREE.Mesh(geo,m); mesh.castShadow=true;
-  g.add(mesh); g.position.set(RUINS.x,heightAt(RUINS.x,RUINS.z)+1.8,RUINS.z);
-  scene.add(g);
-  enemies.push({g,x:RUINS.x,z:RUINS.z,r:2.2,hp:150,maxHp:150,dmg:12,type:'boss',target:null,t:0,w:1.2,isBoss:true});
-  document.getElementById('bossbar').style.display='block';
-}
-
-// --- COMBAT & ACTIONS ---
-function tryAttack(){
-  if(isAttacking||isPaused)return;
-  const w=WEAPONS[weapon];
-  if(weapon==='staff'&&mp<w.manaCost)return;
-  isAttacking=true; atkTimer=w.cd; atkAnim=w.anim;
-  if(weapon==='staff'){
-    mp-=w.manaCost; updateUI();
-    addParticle(hero.position.x,hero.position.y+1.2,hero.position.z,0xffb347,0.25,0.8,new THREE.Vector3(0,1,0));
-    const dir=new THREE.Vector3().subVectors(camera.position,hero.position).normalize();
-    dir.y=0; dir.normalize();
-    const tx=hero.position.x+dir.x*3.2, tz=hero.position.z+dir.z*3.2;
-    for(const e of enemies){
-      if(e.type==='boss'||dist2D(e.x,e.z,tx,tz)<2.8){
-        const dmg=Math.floor(w.dmg*skillDamageMult());
-        e.hp-=dmg;
-        spawnPop(e.g.position.x,e.g.position.y+1.2,e.g.position.z,'-'+dmg,'#ff6b6b');
-        if(e.hp<=0)killEnemy(e);
-        break;
-      }
-    }
-  } else {
-    const dir=new THREE.Vector3().subVectors(camera.position,hero.position).normalize();
-    dir.y=0; dir.normalize();
-    const tx=hero.position.x+dir.x*w.range, tz=hero.position.z+dir.z*w.range;
-    for(const e of enemies){
-      if(dist2D(e.x,e.z,tx,tz)<1.4){
-        const crit=Math.random()<skillCritChance();
-        const dmg=Math.floor((w.dmg*(crit?2:1))*skillDamageMult());
-        e.hp-=dmg;
-        spawnPop(e.g.position.x,e.g.position.y+1.2,e.g.position.z,crit?'-CRIT':' -'+dmg,crit?'#ffd23e':'#ff6b6b');
-        if(e.hp<=0)killEnemy(e);
-        break;
-      }
-    }
-  }
-}
-function killEnemy(e){
-  scene.remove(e.g);
-  const idx=enemies.indexOf(e);
-  if(idx>=0)enemies.splice(idx,1);
-  xp+=20;
-  if(e.isBoss){
-    document.getElementById('bossbar').style.display='none';
-    spawnChestArmor(RUINS.x,RUINS.z);
-    showMsg('БОСС ПОВЕРЖЕН!','#ffd76a');
-  }
-  checkLevelUp();
-  updateUI();
-}
-function spawnPop(x,y,z,txt,col){
-  const d=document.createElement('div');
-  d.className='pop'; if(txt.includes('CRIT'))d.className+=' crit';
-  else if(txt.startsWith('-'))d.className+=' dmg';
-  else if(txt.includes('XP'))d.className+=' xp';
-  else d.className+=' heal';
-  d.style.left=x+'px'; d.style.top=y+'px'; d.textContent=txt; d.style.color=col;
-  document.getElementById('pops').appendChild(d);
-  setTimeout(()=>d.remove(),1000);
-}
-function showMsg(txt,col='#ffe9a8'){
-  const el=document.getElementById('msg');
-  el.textContent=txt; el.style.color=col; el.style.opacity=1;
-  setTimeout(()=>el.style.opacity=0,2500);
-}
-function checkLevelUp(){
-  while(xp>=xpNext){
-    lvl++; xp-=xpNext; xpNext=Math.floor(xpNext*1.5);
-    maxHp+=15; hp=maxHp; maxMp+=10; mp=maxMp;
-    skillPoints+=1;
-    showMsg('УРОВЕНЬ '+lvl+'!','#ffd76a');
-  }
-  updateUI();
-}
-
-// --- UI & HUD ---
-function updateUI(){
-  document.getElementById('lvl').textContent=lvl;
-  const xpPct=Math.min(1,xp/xpNext)*100;
-  document.getElementById('xpfill').style.width=xpPct+'%';
-  document.getElementById('hpfill').style.width=Math.max(0,hp/maxHp)*100+'%';
-  document.getElementById('mpfill').style.width=Math.max(0,mp/maxMp)*100+'%';
-  document.getElementById('hptext').textContent=Math.floor(hp)+' / '+maxHp;
-  document.getElementById('wname').textContent=WEAPONS[weapon].name;
-  const bossEl=document.getElementById('bossfill');
-  if(bossEl){
-    let bossHp=0, bossMax=0;
-    for(const e of enemies)if(e.isBoss){bossHp=e.hp; bossMax=e.maxHp; break;}
-    bossEl.style.width=Math.max(0,bossHp/bossMax)*100+'%';
-  }
-}
-function openPanel(id){
-  const p=document.getElementById(id);
-  if(p.style.display==='block'){p.style.display='none'; return;}
-  document.querySelectorAll('.panel[id\$="Panel"]').forEach(el=>el.style.display='none');
-  p.style.display='block';
-}
-document.getElementById('invBtn').addEventListener('click',()=>openPanel('invPanel'));
-document.getElementById('skillBtn').addEventListener('click',()=>openPanel('skillPanel'));
-document.getElementById('invClose').addEventListener('click',()=>document.getElementById('invPanel').style.display='none');
-document.getElementById('skillClose').addEventListener('click',()=>document.getElementById('skillPanel').style.display='none');
-document.getElementById('btnAtk').addEventListener('click',tryAttack);
-document.getElementById('btnAct').addEventListener('click',()=>{
-  const dir=new THREE.Vector3().subVectors(camera.position,hero.position).normalize();
-  dir.y=0; dir.normalize();
-  const tx=hero.position.x+dir.x*2.2, tz=hero.position.z+dir.z*2.2;
-  for(const n of npcs){
-    if(dist2D(n.x,n.z,tx,tz)<2.2){
-      startDialog(n); return;
-    }
-  }
-  for(const e of enemies){
-    if(dist2D(e.x,e.z,tx,tz)<2.2){
-      isBlocking=true; blockTimer=1.2; return;
-    }
-  }
-  if(dist2D(chestX,chestZ,tx,tz)<1.8&&!chestOpen){
-    chestOpen=true; chestLidT=0;
-    showMsg('Сундук открыт!','#ffd76a');
-    if(!chestArmorSpawned)spawnChestArmor(chestX,chestZ);
-  }
-  if(dist2D(axeX,axeZ,tx,tz)<1.8&&!axeTaken){
-    axeTaken=true; scene.remove(axePick);
-    showMsg('Вы взяли ТОПОР','#ffd76a');
-    weapon='axe'; updateUI();
-  }
-  if(dist2D(staffX,staffZ,tx,tz)<1.8&&!staffTaken){
-    staffTaken=true; scene.remove(staffPick);
-    showMsg('Вы взяли ПОСОХ ОГНЯ','#ffd76a');
-    weapon='staff'; updateUI();
-  }
-  if(dist2D(bootsX,bootsZ,tx,tz)<1.8&&!bootsTaken){
-    bootsTaken=true; scene.remove(bootsPick);
-    showMsg('Вы взяли САПОГИ СТРАННИКА','#ffd76a');
-    armorOwned.boots=true; armorWorn.boots=true; updateUI();
-  }
-  if(dist2D(RUINS.x,RUINS.z,tx,tz)<3.2&&chestArmorSpawned&&!chestArmorTaken){
-    chestArmorTaken=true; scene.remove(chestArmorPick);
-    showMsg('Вы взяли КИРАСУ СТРАЖА','#ffd76a');
-    armorOwned.chest=true; armorWorn.chest=true; updateUI();
-  }
-});
-document.getElementById('musicBtn').addEventListener('click',()=>{
-  // заглушка для музыки
-  showMsg('Музыка: ВКЛ/ВЫКЛ','#cfe8ff');
-});
-
-function startDialog(npc){
-  const dlg=document.getElementById('dlg'), card=document.getElementById('dlgCard');
-  const nameEl=document.getElementById('dlgName'), textEl=document.getElementById('dlgText'), btnEl=document.getElementById('dlgBtns');
-  nameEl.textContent=npc.name; textEl.textContent=npc.talk;
-  btnEl.innerHTML='<button onclick="endDialog()">Понятно</button>';
-  dlg.style.display='flex';
-}
-function endDialog(){
-  document.getElementById('dlg').style.display='none';
-}
-
-// --- ENEMY AI ---
-function updateEnemies(dt){
-  for(const e of enemies){
-    const h=heightAt(e.x,e.z);
-    e.g.position.y=h+0.3;
-    e.t+=e.w*dt;
-    e.g.rotation.y=e.t;
-    if(e.isBoss){
-      e.g.position.y=h+1.8+Math.sin(e.t)*0.25;
-      e.g.scale.setScalar(1+Math.sin(e.t)*0.08);
-    }
-    let target=null;
-    if(e.target&&e.target.hp>0)target=e.target;
-    else{
-      target=null;
-      for(const c of enemies)if(c!==e&&c.hp>0){target=c; break;}
-      if(!target)target=hero;
-      e.target=target;
-    }
-    const tx=target.position?target.position.x:target.x;
-    const tz=target.position?target.position.z:target.z;
-    const d=dist2D(e.x,e.z,tx,tz);
-    if(d>1.2){
-      const ang=Math.atan2(tz-e.z,tx-e.x);
-      e.x+=Math.cos(ang)*e.w*dt;
-      e.z+=Math.sin(ang)*e.w*dt;
-      e.g.position.set(e.x,h+0.3,e.z);
-    } else {
-      if(Math.random()<0.08){
-        const dmg=Math.floor(e.dmg*totalDefense());
-        hp-=dmg;
-        spawnPop(hero.position.x,hero.position.y+1.8,hero.position.z,'-'+dmg,'#ff6b6b');
-        updateUI();
-        if(hp<=0)gameOver();
-      }
-    }
-  }
-}
-function gameOver(){
-  isPaused=true;
-  const c=document.getElementById('card');
-  c.querySelector('h1').textContent='ИГРА ОКОНЧЕНА';
-  c.querySelector('p').textContent='Вы пали в бою. Нажмите кнопку, чтобы начать заново.';
-  c.querySelector('button').textContent='Начать заново';
-  c.querySelector('button').onclick=()=>{location.reload();};
-  document.getElementById('overlay').style.display='flex';
-}
-
-// --- RADAR ---
-const radarCtx=document.getElementById('radar').getContext('2d');
-function updateRadar(){
-  radarCtx.clearRect(0,0,300,300);
-  radarCtx.fillStyle='rgba(8,12,20,0.85)'; radarCtx.fillRect(0,0,300,300);
-  const scale=1.8;
-  const cx=150, cy=150;
-  // Игрок
-  radarCtx.fillStyle='#ffd76a';
-  radarCtx.beginPath(); radarCtx.arc(cx,cy,6,0,Math.PI*2); radarCtx.fill();
-  // Враги
-  radarCtx.fillStyle='#ff4d4d';
-  for(const e of enemies){
-    const rx=cx+(e.x-hero.position.x)*scale;
-    const rz=cy+(e.z-hero.position.z)*scale;
-    if(Math.hypot(rx-cx,rz-cy)<140){
-      radarCtx.beginPath(); radarCtx.arc(rx,rz,e.isBoss?10:4,0,Math.PI*2); radarCtx.fill();
-    }
-  }
-  // Точки интереса
-  radarCtx.fillStyle='#57c7ff';
-  const points=[
-    {x:RUINS.x,z:RUINS.z,r:12},
-    {x:chestX,z:chestZ,r:6},
-    {x:axeX,z:axeZ,r:4},
-    {x:staffX,z:staffZ,r:4},
-    {x:bootsX,z:bootsZ,r:4}
-  ];
-  for(const p of points){
-    const rx=cx+(p.x-hero.position.x)*scale;
-    const rz=cy+(p.z-hero.position.z)*scale;
-    if(Math.hypot(rx-cx,rz-cy)<140){
-      radarCtx.beginPath(); radarCtx.arc(rx,rz,p.r,0,Math.PI*2); radarCtx.fill();
-    }
-  }
-}
-
-// --- MAIN LOOP ---
-function loop(t){
-  requestAnimationFrame(loop);
-  const dt=(t-lastTime)*0.001; lastTime=t;
-  if(isPaused)return;
-
-  // Ввод
-  const accel=isTouch?0.18:0.22;
-  const maxSpeed=isTouch?4.2:5.8;
-  moveDir.set(0,0,0);
-  if(input.up||touch.btnAtk||(isTouch&&touch.stick.y<0))moveDir.z-=1;
-  if(input.down||(isTouch&&touch.stick.y>0))moveDir.z+=1;
-  if(input.left||(isTouch&&touch.stick.x<0))moveDir.x-=1;
-  if(input.right||(isTouch&&touch.stick.x>0))moveDir.x+=1;
-  moveDir.normalize().multiplyScalar(accel);
-  
-  // Движение
-  const speed=moveDir.length();
-  if(speed>0){
-    const ang=Math.atan2(moveDir.x,moveDir.z);
-    hero.rotation.y=ang;
-    const dx=Math.sin(ang)*speed*dt*maxSpeed;
-    const dz=Math.cos(ang)*speed*dt*maxSpeed;
-    let nx=hero.position.x+dx, nz=hero.position.z+dz;
-    // Коллизия с препятствиями
-    let canMove=true;
-    for(const o of obstacles){
-      if(dist2D(nx,nz,o.x,o.z)<o.r+0.35){canMove=false; break;}
-    }
-    if(canMove){
-      hero.position.x=nx; hero.position.z=nz;
-      blinkTimer=0;
-    }
-  }
-  hero.position.y=heightAt(hero.position.x,hero.position.z);
-
-  // Анимация моргания
-  blinkTimer+=dt;
-  if(blinkTimer>3){
-    blinkT=1; blinkTimer=0
 function equipWeapon(w){
   if(!player.weapons.includes(w)) return;
   player.weapon=w;
@@ -1064,7 +656,6 @@ function toggleMusic(){
   if(musicOn){ musicStep(); msg('🎵 Новогодняя музыка включена',2000); }
   else { clearTimeout(musicTimer); msg('🎵 Музыка выключена',2000); }
 }
-const $=function(id){ return document.getElementById(id); };
 const overlayEl=$('overlay'),cardEl=$('card'),msgEl=$('msg'),hintEl=$('hint'),
   hpFill=$('hpfill'),hpText=$('hptext'),mpFill=$('mpfill'),xpFill=$('xpfill'),lvlEl=$('lvl'),
   bossbarEl=$('bossbar'),bossFill=$('bossfill'),popsEl=$('pops'),
@@ -1780,7 +1371,6 @@ function updatePlayer(dt){
     blinkT-=dt;
     if(eyeL) eyeL.scale.y=eyeR.scale.y=0.08;
   } else if(eyeL){ eyeL.scale.y=eyeR.scale.y=1; }
-  const trail=window.__trail;
   if(player.atkCd>0) player.atkCd-=dt;
   let mouthFight=false;
   if(player.atkT>0){
@@ -1799,26 +1389,26 @@ function updatePlayer(dt){
       swordPivot.position.z=posZ;
       swordPivot.rotation.y=0;
       armR.rotation.x=rotX*0.8;
-      if(trail){ trail.visible=sphase>0&&sphase<1; trail.material.opacity=0.5*Math.sin(sphase*Math.PI); }
+      if(trailMesh){ trailMesh.visible=sphase>0&&sphase<1; trailMesh.material.opacity=0.5*Math.sin(sphase*Math.PI); }
     } else if(kind==='chop'){
       const rotX = wphase<1 ? lerp(0,-2.7,easeOut(wphase)) : sphase<1 ? lerp(-2.7,1.4,easeIn(sphase)) : lerp(1.4,0,easeOut(rphase));
       swordPivot.rotation.x=rotX;
       swordPivot.position.z=0;
       swordPivot.rotation.y=0;
       armR.rotation.x=rotX*0.7;
-      if(trail){ trail.visible=sphase>0&&sphase<1; trail.material.opacity=0.55*Math.sin(sphase*Math.PI); }
+      if(trailMesh){ trailMesh.visible=sphase>0&&sphase<1; trailMesh.material.opacity=0.55*Math.sin(sphase*Math.PI); }
     } else if(kind==='slash'){
       const rotY = wphase<1 ? lerp(0,-1.15,easeOut(wphase)) : sphase<1 ? lerp(-1.15,1.15,easeOut(sphase)) : lerp(1.15,0,easeOut(rphase));
       swordPivot.rotation.y=rotY;
       swordPivot.rotation.x=0.5;
       swordPivot.position.z=0.1;
       armR.rotation.x=0.6;
-      if(trail){ trail.visible=sphase>0&&sphase<1; trail.material.opacity=0.5*Math.sin(sphase*Math.PI); }
+      if(trailMesh){ trailMesh.visible=sphase>0&&sphase<1; trailMesh.material.opacity=0.5*Math.sin(sphase*Math.PI); }
     } else {
       const rotX = wphase<1 ? lerp(0,-2.7,easeOut(wphase)) : sphase<1 ? lerp(-2.7,-0.6,easeOut(sphase)) : lerp(-0.6,0,easeOut(rphase));
       armR.rotation.x=rotX;
       swordPivot.rotation.x=0; swordPivot.position.z=0; swordPivot.rotation.y=0;
-      if(trail) trail.visible=false;
+      if(trailMesh) trailMesh.visible=false;
     }
     if(!player.hitDone&&p>0.45){
       player.hitDone=true;
@@ -1831,7 +1421,7 @@ function updatePlayer(dt){
     swordPivot.position.z=lerp(swordPivot.position.z,0,10*dt);
     if(!moving) armR.rotation.x=lerp(armR.rotation.x,0,10*dt);
     else armR.rotation.x=sw*0.5;
-    if(trail){ trail.visible=false; trail.material.opacity=0; }
+    if(trailMesh){ trailMesh.visible=false; trailMesh.material.opacity=0; }
   }
   if(mouthSmile&&mouthOpen){
     mouthSmile.visible=!mouthFight;
@@ -2061,7 +1651,6 @@ function updateAtmosphere(){
   sun.color.lerp(sunTarget,0.02);
   sun.intensity=lerp(sun.intensity,sunITarget,0.02);
 }
-/* ============ РАДАР ============ */
 const radarCtx=$('radar').getContext('2d');
 const RADAR_R=70, RADAR_RANGE=55;
 function drawRadar(){
