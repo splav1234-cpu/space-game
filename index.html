@@ -120,7 +120,6 @@ sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
 const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
 const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-const easeOut=t=>1-(1-t)*(1-t), easeIn=t=>t*t;
 const lerpAng=(a,b,t)=>{let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;};
 const angDiff=(a,b)=>{let d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;};
 const dist2D=(ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
@@ -420,7 +419,6 @@ function spawnAnimal(g){
 }
 for(let i=0;i<5;i++) spawnAnimal(buildChicken());
 for(let i=0;i<3;i++) spawnAnimal(buildSheep());
-/* ============ ГЕРОИНЯ: анимешное лицо и боевая стойка ============ */
 const playerG=new THREE.Group();
 const skinM=flat(0xf6d3b3), robeM=flat(0x6a4fd8), robeD=flat(0x4a36a8), trimM=flat(0xffd76a);
 const hairM2=flat(0x8a4a2a);
@@ -429,7 +427,6 @@ const legR=legL.clone();
 const armL=new THREE.Mesh(new THREE.CapsuleGeometry(0.09,0.4,4,6),robeM);
 const armR=new THREE.Group();
 let swordPivot, bangL=null, bangR=null;
-let eyeL=null, eyeR=null, mouthSmile=null, mouthOpen=null;
 const weaponMeshes={};
 let hatMesh, chestMesh, bootL, bootR;
 {
@@ -441,65 +438,22 @@ let hatMesh, chestMesh, bootL, bootR;
   belt.position.y=0.98; belt.rotation.x=Math.PI/2;
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.29,14,12),skinM);
   head.scale.set(0.94,1.02,0.92); head.position.y=1.84; head.castShadow=true;
-  /* ---- ЛИЦО ---- */
   const eyeW=new THREE.MeshBasicMaterial({color:0xffffff});
-  const irisD=new THREE.MeshBasicMaterial({color:0x3c1f8f});
   const irisM=new THREE.MeshBasicMaterial({color:0x7a4fd8});
-  const irisHi=new THREE.MeshBasicMaterial({color:0xb89aff});
-  const pupilM=new THREE.MeshBasicMaterial({color:0x140a28});
-  const lashM=new THREE.MeshBasicMaterial({color:0x241408});
-  const lashG=new THREE.ConeGeometry(0.016,0.055,4);
+  const pupilM=new THREE.MeshBasicMaterial({color:0x1a1030});
   function makeEye(sx){
     const eye=new THREE.Group();
-    const white=new THREE.Mesh(new THREE.SphereGeometry(0.098,14,12),eyeW);
-    white.scale.set(1,1.32,0.38);
-    const irOut=new THREE.Mesh(new THREE.SphereGeometry(0.078,12,10),irisD);
-    irOut.scale.set(1,1.24,0.3); irOut.position.z=0.026;
-    const iris=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,10),irisM);
-    iris.scale.set(1,1.2,0.3); iris.position.z=0.036;
-    const irHi=new THREE.Mesh(new THREE.SphereGeometry(0.032,8,6),irisHi);
-    irHi.scale.set(1,1.2,0.3); irHi.position.set(0,0.014,0.044);
-    const pupil=new THREE.Mesh(new THREE.SphereGeometry(0.03,8,6),pupilM);
-    pupil.scale.set(1,1.15,0.4); pupil.position.z=0.058;
-    const hiBig=new THREE.Mesh(new THREE.SphereGeometry(0.028,8,6),eyeW);
-    hiBig.position.set(sx>0?0.03:-0.03,0.04,0.072);
-    const hiSmall=new THREE.Mesh(new THREE.SphereGeometry(0.014,6,5),eyeW);
-    hiSmall.position.set(sx>0?-0.026:0.026,-0.026,0.068);
-    eye.add(white,irOut,iris,irHi,pupil,hiBig,hiSmall);
-    /* ресницы — три иголочки по верхнему краю, наклонены наружу */
-    for(let i=0;i<3;i++){
-      const l=new THREE.Mesh(lashG,lashM);
-      const off=(i-1)*0.055;
-      l.position.set(off,0.115,0.045);
-      l.rotation.z=(sx>0?-1:1)*(0.35+(i-1)*0.25);
-      eye.add(l);
-    }
-    eye.position.set(sx,1.85,0.235);
-    eye.rotation.y=sx>0?0.18:-0.18;
+    const w=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),eyeW); w.scale.set(1,1.25,0.45);
+    const ir=new THREE.Mesh(new THREE.SphereGeometry(0.062,10,8),irisM); ir.scale.set(1,1.2,0.4); ir.position.z=0.028;
+    const pu=new THREE.Mesh(new THREE.SphereGeometry(0.032,8,6),pupilM); pu.scale.set(1,1.15,0.4); pu.position.z=0.052;
+    const hi=new THREE.Mesh(new THREE.SphereGeometry(0.022,6,5),eyeW); hi.position.set(0.024,0.03,0.062);
+    eye.add(w,ir,pu,hi); eye.position.set(sx,1.85,0.235); eye.rotation.y=sx>0?0.16:-0.16;
     return eye;
   }
-  eyeL=makeEye(-0.108); eyeR=makeEye(0.108);
-  /* брови */
-  const browM=flat(0x5a3020);
-  const bL=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.018,0.02),browM);
-  bL.position.set(-0.115,1.985,0.235); bL.rotation.z=0.14;
-  const bR=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.018,0.02),browM);
-  bR.position.set(0.115,1.985,0.235); bR.rotation.z=-0.14;
-  /* румянец */
-  const blushM=new THREE.MeshBasicMaterial({color:0xf59090,transparent:true,opacity:0.55});
-  const blL=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,6),blushM);
-  blL.scale.set(1,0.55,0.3); blL.position.set(-0.185,1.76,0.235);
-  const blR=blL.clone(); blR.position.x=0.185;
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.016,6,5),flat(0xe8b59a));
-  nose.position.set(0,1.8,0.272);
-  /* рот: улыбка в покое, открытый в бою */
-  mouthSmile=new THREE.Mesh(new THREE.TorusGeometry(0.05,0.01,5,14,Math.PI),
-    new THREE.MeshBasicMaterial({color:0x9e4a52}));
-  mouthSmile.position.set(0,1.74,0.262); mouthSmile.rotation.z=Math.PI;
-  mouthOpen=new THREE.Mesh(new THREE.SphereGeometry(0.036,8,6),
-    new THREE.MeshBasicMaterial({color:0x5a1420}));
-  mouthOpen.scale.set(1,1.15,0.4); mouthOpen.position.set(0,1.735,0.262);
-  mouthOpen.visible=false;
+  const eyeL=makeEye(-0.105), eyeR=makeEye(0.105);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.016,6,5),flat(0xe8b59a)); nose.position.set(0,1.8,0.272);
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.045,0.009,5,12,Math.PI),new THREE.MeshBasicMaterial({color:0x9e4a52}));
+  smile.position.set(0,1.735,0.262); smile.rotation.z=Math.PI;
   const cap=new THREE.Mesh(new THREE.SphereGeometry(0.305,14,12,0,Math.PI*2,0,Math.PI*0.6),hairM2); cap.position.y=1.87;
   function bang(x,len,tilt){
     const b=new THREE.Mesh(new THREE.ConeGeometry(0.052,len,5),hairM2);
@@ -565,24 +519,13 @@ let hatMesh, chestMesh, bootL, bootR;
   bootL=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.4,0.32),bootM); bootL.position.set(-0.14,0.2,0); bootL.castShadow=true;
   bootR=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.4,0.32),bootM); bootR.position.set(0.14,0.2,0); bootR.castShadow=true;
   bootL.visible=bootR.visible=false;
-  /* шлейф удара: светящаяся дуга перед героиней */
-  const trailGeo=new THREE.RingGeometry(0.8,2.1,24,1,Math.PI*1.1,Math.PI*0.8);
-  const trailMat=new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
-  const trail=new THREE.Mesh(trailGeo,trailMat);
-  trail.rotation.x=-Math.PI/2;
-  trail.position.y=1.25;
-  trail.visible=false;
-  playerG.add(trail);
   swordPivot.add(weaponMeshes.sword,weaponMeshes.dagger,weaponMeshes.axe,weaponMeshes.staff);
   armR.position.set(0.42,1.5,0); armR.add(armMesh,swordPivot);
-  playerG.add(skirt,torso,belt,head,eyeL,eyeR,bL,bR,blL,blR,nose,mouthSmile,mouthOpen,
-              cap,bangL,bangR,tail,legL,legR,armL,armR,hatMesh,chestMesh,bootL,bootR);
+  playerG.add(skirt,torso,belt,head,eyeL,eyeR,nose,smile,cap,bangL,bangR,tail,legL,legR,armL,armR,hatMesh,chestMesh,bootL,bootR);
   scene.add(playerG);
-  window.__trail=trail;
 }
 const player={x:0,z:6,ry:Math.PI,hp:100,maxHp:100,mana:100,maxMana:100,lvl:1,xp:0,xpNeed:25,
   dmgBonus:0,weapon:'sword',weapons:['sword'],atkCd:0,atkT:0,atkDur:0.35,hitDone:true,invuln:0,walkT:0};
-let blinkTimer=3, blinkT=0;
 function equipWeapon(w){
   if(!player.weapons.includes(w)) return;
   player.weapon=w;
@@ -1370,71 +1313,33 @@ function updatePlayer(dt){
   const sw=Math.sin(player.walkT);
   legL.rotation.x=sw*0.7; legR.rotation.x=-sw*0.7;
   if(bangL){ bangL.rotation.z=0.22+sw*0.06; bangR.rotation.z=-0.22-sw*0.06; }
-  /* моргание */
-  blinkTimer-=dt;
-  if(blinkTimer<=0){ blinkTimer=rand(2.5,5); blinkT=0.13; }
-  if(blinkT>0){
-    blinkT-=dt;
-    if(eyeL) eyeL.scale.y=eyeR.scale.y=0.08;
-  } else if(eyeL){ eyeL.scale.y=eyeR.scale.y=1; }
-  const trail=window.__trail;
   if(player.atkCd>0) player.atkCd-=dt;
-  let mouthFight=false;
   if(player.atkT>0){
     player.atkT-=dt;
     const p=1-Math.max(player.atkT,0)/player.atkDur;
     const kind=WEAPONS[player.weapon].kind;
-    /* фазы: 0-0.3 замах, 0.3-0.6 удар, 0.6-1 возврат */
-    let w=0, s=0, r=0;
-    if(p<0.3){ w=p/0.3; }
-    else if(p<0.6){ w=1; s=(p-0.3)/0.3; }
-    else { w=1; s=1; r=(p-0.6)/0.4; }
-    mouthFight=(p>0.3&&p<0.65);
     if(kind==='thrust'){
-      const rotX = w<1 ? lerp(0,-0.55,easeOut(w)) : s<1 ? lerp(-0.55,1.5,easeOut(s)) : lerp(1.5,0,easeOut(r));
-      const posZ = w<1 ? lerp(0,-0.4,easeOut(w)) : s<1 ? lerp(-0.4,0.9,easeOut(s)) : lerp(0.9,0,easeOut(r));
-      swordPivot.rotation.x=rotX;
-      swordPivot.position.z=posZ;
-      swordPivot.rotation.y=0;
-      armR.rotation.x=rotX*0.8;
-      if(trail){ trail.visible=s>0&&s<1; trail.material.opacity=0.5*Math.sin(s*Math.PI); }
+      const th=Math.sin(p*Math.PI);
+      swordPivot.rotation.x=1.1*th; swordPivot.position.z=0.55*th; armR.rotation.x=1.0*th;
+      if(!player.hitDone&&p>0.45){ player.hitDone=true; doHit(); }
     } else if(kind==='chop'){
-      const rotX = w<1 ? lerp(0,-2.7,easeOut(w)) : s<1 ? lerp(-2.7,1.4,easeIn(s)) : lerp(1.4,0,easeOut(r));
-      swordPivot.rotation.x=rotX;
-      swordPivot.position.z=0;
-      swordPivot.rotation.y=0;
-      armR.rotation.x=rotX*0.7;
-      if(trail){ trail.visible=s>0&&s<1; trail.material.opacity=0.55*Math.sin(s*Math.PI); }
-    } else if(kind==='slash'){
-      const rotY = w<1 ? lerp(0,-1.15,easeOut(w)) : s<1 ? lerp(-1.15,1.15,easeOut(s)) : lerp(1.15,0,easeOut(r));
-      swordPivot.rotation.y=rotY;
-      swordPivot.rotation.x=0.5;
-      swordPivot.position.z=0.1;
-      armR.rotation.x=0.6;
-      if(trail){ trail.visible=s>0&&s<1; trail.material.opacity=0.5*Math.sin(s*Math.PI); }
-    } else { /* cast */
-      const rotX = w<1 ? lerp(0,-2.7,easeOut(w)) : s<1 ? lerp(-2.7,-0.6,easeOut(s)) : lerp(-0.6,0,easeOut(r));
-      armR.rotation.x=rotX;
-      swordPivot.rotation.x=0; swordPivot.position.z=0; swordPivot.rotation.y=0;
-      if(trail) trail.visible=false;
-    }
-    if(!player.hitDone&&p>0.45){
-      player.hitDone=true;
-      if(kind==='cast') castFireball();
-      else doHit();
+      const cp=p<0.4?0:(p-0.4)/0.6, ee=cp*cp*(3-2*cp);
+      swordPivot.rotation.x=lerp(-2.3,1.2,ee); armR.rotation.x=lerp(-1.6,0.7,ee);
+      if(!player.hitDone&&cp>0.45){ player.hitDone=true; doHit(); }
+    } else if(kind==='cast'){
+      const th=Math.sin(p*Math.PI);
+      armR.rotation.x=-2.4*th;
+      if(!player.hitDone&&p>0.25){ player.hitDone=true; castFireball(); }
+    } else {
+      swordPivot.rotation.x=Math.sin(p*Math.PI)*2.3;
+      armR.rotation.x=Math.sin(p*Math.PI)*1.2;
+      if(!player.hitDone&&p>0.45){ player.hitDone=true; doHit(); }
     }
   } else {
     swordPivot.rotation.x=lerp(swordPivot.rotation.x,0,10*dt);
-    swordPivot.rotation.y=lerp(swordPivot.rotation.y,0,10*dt);
     swordPivot.position.z=lerp(swordPivot.position.z,0,10*dt);
     if(!moving) armR.rotation.x=lerp(armR.rotation.x,0,10*dt);
     else armR.rotation.x=sw*0.5;
-    if(trail){ trail.visible=false; trail.material.opacity=0; }
-  }
-  /* мимика рта */
-  if(mouthSmile&&mouthOpen){
-    mouthSmile.visible=!mouthFight;
-    mouthOpen.visible=mouthFight;
   }
   if(player.invuln>0){
     player.invuln-=dt;
@@ -1615,8 +1520,8 @@ function updateItems(dt){
   }
   const now=performance.now()/1000;
   for(const n of npcs){
-    const sw2=Math.sin(now*2+n.ph)*0.08;
-    if(n.legs){ n.legs[0].rotation.x=sw2; n.legs[1].rotation.x=-sw2; }
+    const sw=Math.sin(now*2+n.ph)*0.08;
+    if(n.legs){ n.legs[0].rotation.x=sw; n.legs[1].rotation.x=-sw; }
     n.g.rotation.y=Math.atan2(player.x-n.x,player.z-n.z);
   }
   if(chestOpen&&chestLidT<1){
@@ -1693,4 +1598,14 @@ showOverlay('Долина Осколков',
   'Броня: шапка (сундук), сапоги (у руин), кираса (падает с голема).<br>'+
   'Мобы возрождаются через 20–25 секунд.<br><br>'+
   (isTouch
-    ? '<b>Слева</b> — джойстик, <b>справа</b> — кам
+    ? '<b>Слева</b> — джойстик, <b>справа</b> — камера.<br><b>⚔</b> — удар, <b>✋</b> — действие.'
+    : '<b>WASD</b> — ходьба, <b>мышь</b> — камера, <b>клик/пробел</b> — удар, <b>E</b> — действие, <b>I</b> — инвентарь, <b>K</b> — навыки, <b>1-4</b> — оружие.'),
+  'В путь',function(){
+    gameState='play';
+    overlayEl.style.display='none';
+    toggleMusic();
+    msg('Найдите Старейшину возле колодца',4000);
+  });
+</script>
+</body>
+</html>
