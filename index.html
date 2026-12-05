@@ -178,14 +178,18 @@ function heightAt(x,z){
 }
 {
   const geo=new THREE.PlaneGeometry(190,190,64,64); geo.rotateX(-Math.PI/2);
-  const p=geo.attributes.position, col=[];
+  const p=geo.attributes.position;
+  const col=[];
   const cV=new THREE.Color().setHSL(0.29,0.42,0.30), cD=new THREE.Color().setHSL(0.10,0.55,0.55);
   const cS=new THREE.Color().setHSL(0.58,0.10,0.82), cT=new THREE.Color().setHSL(0.33,0.50,0.27);
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i), z=p.getZ(i), y=heightAt(x,z); p.setY(i,y);
-    const m=biomeMix(x,z), c=new THREE.Color(0,0,0);
-    c.addScaledColor(cD,Math.max(0.001,m.d)); c.addScaledColor(cS,Math.max(0.001,m.s));
-    c.addScaledColor(cT,Math.max(0.001,m.t)); c.addScaledColor(cV,Math.max(0.001,m.v));
+    const x=p.getX(i), z=p.getZ(i), y=heightAt(x,z);
+    p.setY(i,y);
+    const m=biomeMix(x,z);
+    const c=new THREE.Color(0,0,0);
+    c.r=cD.r*m.d+cS.r*m.s+cT.r*m.t+cV.r*m.v;
+    c.g=cD.g*m.d+cS.g*m.s+cT.g*m.t+cV.g*m.v;
+    c.b=cD.b*m.d+cS.b*m.s+cT.b*m.t+cV.b*m.v;
     c.offsetHSL(0,0,Math.sin(x*0.35)*Math.cos(z*0.31)*0.02+y*0.006);
     col.push(c.r,c.g,c.b);
   }
@@ -246,8 +250,8 @@ function addPalm(x,z){
   g.position.set(x,heightAt(x,z),z); scene.add(g); obstacles.push({x,z,r:0.4*s});
 }
 function addRock(x,z,b){
-  const col=b==='snow'?0xcfd8e4:b==='desert'?0xc9a06a:0x8a8f98;
-  const m=new THREE.Mesh(rockG,flat(col)), s=rand(0.5,1.4);
+  const col2=b==='snow'?0xcfd8e4:b==='desert'?0xc9a06a:0x8a8f98;
+  const m=new THREE.Mesh(rockG,flat(col2)), s=rand(0.5,1.4);
   m.scale.setScalar(s); m.position.set(x,heightAt(x,z)+s*0.3,z);
   m.rotation.set(rand(0,3),rand(0,3),rand(0,3));
   scene.add(m); obstacles.push({x,z,r:s*0.8});
@@ -398,9 +402,9 @@ function buildSheep(){
   wool.rotation.x=Math.PI/2; wool.position.y=0.55; wool.castShadow=true;
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.13,8,6),flat(0x3a3230)); head.position.set(0,0.62,0.42);
   const lM=flat(0x3a3230);
-  for(const p of [[-0.16,0.24],[0.16,0.24],[-0.16,-0.24],[0.16,-0.24]]){
+  for(const sp of [[-0.16,0.24],[0.16,0.24],[-0.16,-0.24],[0.16,-0.24]]){
     const l=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.05,0.4,5),lM);
-    l.position.set(p[0],0.2,p[1]); g.add(l);
+    l.position.set(sp[0],0.2,sp[1]); g.add(l);
   }
   g.add(wool,head); return g;
 }
@@ -545,7 +549,7 @@ function gainArmor(slot,label){
   if(slot==='hat') hatMesh.visible=true;
   if(slot==='chest') chestMesh.visible=true;
   if(slot==='boots'){ bootL.visible=bootR.visible=true; }
-  msg(label+' — броня надета! Защита: '+totalDefense(),4500);
+  msg(label+' — броня надета! 🛡 Защита: '+totalDefense(),4500);
   updateHud(); renderInv();
 }
 let AC=null;
@@ -555,7 +559,7 @@ function ensureAudio(){
 }
 function sfx(f0,f1,dur,type,vol){
   if(!AC) return;
-  type=type||'square'; vol=vol||0.12;
+  type=type||'square'; vol=(vol===undefined)?0.12:vol;
   const o=AC.createOscillator(), g=AC.createGain();
   o.type=type;
   o.frequency.setValueAtTime(f0,AC.currentTime);
@@ -596,8 +600,8 @@ function musicStep(){
 function toggleMusic(){
   ensureAudio(); if(!AC) return;
   musicOn=!musicOn;
-  if(musicOn){ musicStep(); msg('Новогодняя музыка включена',2000); }
-  else { clearTimeout(musicTimer); msg('Музыка выключена',2000); }
+  if(musicOn){ musicStep(); msg('🎵 Новогодняя музыка включена',2000); }
+  else { clearTimeout(musicTimer); msg('🎵 Музыка выключена',2000); }
 }
 const $=function(id){ return document.getElementById(id); };
 const overlayEl=$('overlay'),cardEl=$('card'),msgEl=$('msg'),hintEl=$('hint'),
@@ -675,10 +679,10 @@ function renderInv(){
 function renderSkills(){
   let html='<div style="color:#9fc0e8;font-size:12px;margin:2px 0 6px">Свободных очков: <b style="color:#ffd76a">'+skillPoints+'</b></div>';
   html+=SKILL_ORDER.map(function(k){
-    const s=SKILLS[k], lv=skillLevels[k], maxed=lv>=MAX_SKILL;
-    return '<div class="wrow'+(maxed?' eq':'')+'"><b>'+s.icon+' '+s.name+'</b> <span style="color:#7de8ff">'+lv+'/'+MAX_SKILL+'</span>'+
+    const sk=SKILLS[k], lv=skillLevels[k], maxed=lv>=MAX_SKILL;
+    return '<div class="wrow'+(maxed?' eq':'')+'"><b>'+sk.icon+' '+sk.name+'</b> <span style="color:#7de8ff">'+lv+'/'+MAX_SKILL+'</span>'+
       (maxed?'':'<button data-s="'+k+'"'+(skillPoints<=0?' disabled':'')+'>+</button>')+
-      '<div>'+s.desc+'</div></div>';
+      '<div>'+sk.desc+'</div></div>';
   }).join('');
   skillList.innerHTML=html;
   skillList.querySelectorAll('button[data-s]').forEach(function(b){
@@ -747,7 +751,6 @@ function zoneLevelAt(x,z){
   if(r<58) return 3;
   return 4;
 }
-let enemies=[], waves=[], drops=[], parts=[], fireballs=[], shards=[], respawnQueue=[];
 const TIER_COLORS=[0x53d769,0xd7d753,0xffa04a,0xff5a5a,0xd06aff];
 const TIER_HP=[1.0,1.45,2.0,2.7,3.5], TIER_DMG=[1.0,1.35,1.75,2.2,2.7], TIER_XP=[0.7,1.0,1.4,1.9,2.5];
 const TIER_AGGRO=[11,12.5,14,15.5,17];
@@ -784,6 +787,7 @@ function completeQuest(){
   questIdx++; questActive=false; questReady=false;
   updateQuest();
 }
+let enemies=[], waves=[], drops=[], parts=[], fireballs=[], shards=[], respawnQueue=[];
 let bossRef=null, gameState='play', shakeT=0;
 function buildSlime(col){
   const g=new THREE.Group();
@@ -1082,7 +1086,7 @@ function dropLoot(x,z,kind){
   drops.push({m,kind,x,z,t:rand(0,6),life:60});
 }
 function burst(pos,color,n,spread){
-  n=n||10; spread=spread||5;
+  n=n||10; spread=(spread===undefined)?5:spread;
   for(let i=0;i<n;i++){
     const m=new THREE.Mesh(partGeo,new THREE.MeshBasicMaterial({color,transparent:true}));
     m.position.copy(pos);
@@ -1516,8 +1520,8 @@ function updateItems(dt){
   }
   const now=performance.now()/1000;
   for(const n of npcs){
-    const s=Math.sin(now*2+n.ph)*0.08;
-    if(n.legs){ n.legs[0].rotation.x=s; n.legs[1].rotation.x=-s; }
+    const sw=Math.sin(now*2+n.ph)*0.08;
+    if(n.legs){ n.legs[0].rotation.x=sw; n.legs[1].rotation.x=-sw; }
     n.g.rotation.y=Math.atan2(player.x-n.x,player.z-n.z);
   }
   if(chestOpen&&chestLidT<1){
