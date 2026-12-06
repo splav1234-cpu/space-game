@@ -1,396 +1,992 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Долина Осколков — место, где застыли осколки разбитого неба.">
-  <title>Долина Осколков</title>
-  <style>
-    :root {
-      --bg-deep: #0a0a1a;
-      --bg-mid: #14142e;
-      --crystal: #7ae7ff;
-      --crystal-soft: #b39aff;
-      --amber: #ffb454;
-      --text: #e8e6f5;
-      --text-dim: #9d98c4;
-      --glow: 0 0 24px rgba(122, 231, 255, .45);
-    }
+<meta charset="UTF-8">
+<title>Долина Осколков — MMORPG</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Georgia', serif; user-select:none; }
+  body { background:#0a0a0f; overflow:hidden; }
+  #game { display:block; width:100vw; height:100vh; }
 
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+  /* ---------- Общие панели ---------- */
+  .panel {
+    position:absolute; background:linear-gradient(180deg,#1d1a26 0%,#12101a 100%);
+    border:2px solid #6b5a2e; border-radius:8px; color:#e8dcb8;
+    box-shadow:0 0 20px rgba(0,0,0,.8), inset 0 0 30px rgba(107,90,46,.15);
+    padding:14px; display:none; z-index:20;
+  }
+  .panel h2 { color:#f0c34a; font-size:16px; text-align:center; margin-bottom:10px;
+    border-bottom:1px solid #6b5a2e; padding-bottom:6px; letter-spacing:1px; }
+  .close { position:absolute; top:6px; right:10px; cursor:pointer; color:#c98; font-size:16px; }
+  .close:hover { color:#fff; }
 
-    body {
-      font-family: 'Segoe UI', Georgia, serif;
-      background: var(--bg-deep);
-      color: var(--text);
-      overflow-x: hidden;
-      line-height: 1.6;
-    }
+  /* ---------- Стартовый экран ---------- */
+  #login {
+    position:absolute; inset:0; z-index:50; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    background:radial-gradient(ellipse at center,#2a1f3d 0%,#0a0a0f 75%); color:#e8dcb8;
+  }
+  #login h1 {
+    font-size:46px; color:#f0c34a; text-shadow:0 0 20px #f0c34a88, 0 2px 0 #5a3a00;
+    letter-spacing:4px; margin-bottom:6px;
+  }
+  #login .sub { color:#9c8f6e; margin-bottom:30px; font-style:italic; }
+  #nameInput {
+    background:#0d0b13; border:1px solid #6b5a2e; color:#e8dcb8; padding:10px 16px;
+    font-size:18px; text-align:center; border-radius:4px; width:260px; margin-bottom:24px; outline:none;
+  }
+  #nameInput:focus { border-color:#f0c34a; box-shadow:0 0 10px #f0c34a44; }
+  .classes { display:flex; gap:18px; margin-bottom:30px; }
+  .classCard {
+    width:170px; padding:16px 12px; border:2px solid #3a3450; border-radius:8px; cursor:pointer;
+    background:linear-gradient(180deg,#1d1a26,#12101a); transition:.15s;
+  }
+  .classCard:hover { transform:translateY(-4px); border-color:#8a7a4e; }
+  .classCard.sel { border-color:#f0c34a; box-shadow:0 0 18px #f0c34a55; }
+  .classCard .icon { font-size:40px; }
+  .classCard .cname { color:#f0c34a; font-size:17px; margin:8px 0 6px; }
+  .classCard .cdesc { font-size:12px; color:#9c8f6e; line-height:1.45; }
+  .goldBtn {
+    background:linear-gradient(180deg,#8a6d2b,#5a4315); color:#ffe9a8; border:1px solid #c9a54a;
+    padding:10px 44px; font-size:18px; border-radius:4px; cursor:pointer; letter-spacing:2px; font-family:Georgia;
+  }
+  .goldBtn:hover { background:linear-gradient(180deg,#a8853a,#6b501c); box-shadow:0 0 12px #f0c34a55; }
+  .goldBtn:disabled { opacity:.4; cursor:default; }
 
-    /* ===== НЕБО И ЗВЁЗДНАЯ ПЫЛЬ ===== */
-    .sky {
-      position: fixed;
-      inset: 0;
-      background: linear-gradient(180deg, #06060f 0%, #141433 45%, #2a1a4a 75%, #3a1f3d 100%);
-      z-index: -3;
-    }
-    .dust {
-      position: fixed;
-      inset: 0;
-      z-index: -2;
-      pointer-events: none;
-    }
-    .dust span {
-      position: absolute;
-      width: 2px; height: 2px;
-      border-radius: 50%;
-      background: var(--crystal);
-      opacity: .7;
-      animation: twinkle 3s infinite ease-in-out;
-    }
-    @keyframes twinkle {
-      0%, 100% { opacity: .1; transform: scale(.6); }
-      50%      { opacity: .9; transform: scale(1.3); }
-    }
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; inset:0; pointer-events:none; z-index:10; }
+  .bar { position:relative; height:16px; width:200px; background:#000a; border:1px solid #333; border-radius:3px; overflow:hidden; }
+  .bar .fill { position:absolute; inset:0; width:100%; transform-origin:left; transition:transform .15s; }
+  #hpFill { background:linear-gradient(180deg,#e04a3a,#7a1508); }
+  #mpFill { background:linear-gradient(180deg,#3a7ae0,#12307a); }
+  #xpFill { background:linear-gradient(180deg,#c9a54a,#7a5a10); }
+  .bar .txt { position:absolute; inset:0; font-size:11px; color:#fff; text-align:center; line-height:16px; text-shadow:0 1px 2px #000; }
+  #playerFrame { position:absolute; left:12px; top:12px; }
+  #playerFrame .nm { color:#f0c34a; font-size:13px; margin-bottom:3px; text-shadow:0 1px 2px #000; }
+  #xpBar { width:240px; margin-top:4px; }
+  #targetFrame { position:absolute; left:50%; top:12px; transform:translateX(-50%); text-align:center; display:none; }
+  #targetFrame .nm { color:#ff8a7a; font-size:13px; margin-bottom:3px; text-shadow:0 1px 2px #000; }
+  #targetFrame .bar { margin:0 auto; }
 
-    /* ===== ГЕРОЙ ===== */
-    .hero {
-      position: relative;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      overflow: hidden;
-      padding: 0 20px;
-    }
-    .hero h1 {
-      font-size: clamp(2.2rem, 7vw, 5rem);
-      letter-spacing: .18em;
-      text-transform: uppercase;
-      background: linear-gradient(120deg, #fff 20%, var(--crystal) 45%, var(--crystal-soft) 60%, #fff 85%);
-      background-size: 200% auto;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      animation: shimmer 6s linear infinite;
-      text-shadow: 0 0 60px rgba(122, 231, 255, .25);
-      z-index: 2;
-    }
-    @keyframes shimmer {
-      to { background-position: 200% center; }
-    }
-    .hero .subtitle {
-      margin-top: 18px;
-      max-width: 560px;
-      color: var(--text-dim);
-      font-style: italic;
-      font-size: 1.1rem;
-      z-index: 2;
-    }
-    .hero .cta {
-      margin-top: 36px;
-      padding: 14px 44px;
-      border: 1px solid rgba(122, 231, 255, .5);
-      border-radius: 40px;
-      color: var(--crystal);
-      text-decoration: none;
-      letter-spacing: .15em;
-      text-transform: uppercase;
-      font-size: .85rem;
-      transition: all .35s ease;
-      z-index: 2;
-    }
-    .hero .cta:hover {
-      background: rgba(122, 231, 255, .12);
-      box-shadow: var(--glow);
-      transform: translateY(-2px);
-    }
+  /* Хотбар */
+  #hotbar { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); display:flex; gap:8px; pointer-events:auto; }
+  .slot {
+    width:52px; height:52px; border:2px solid #6b5a2e; border-radius:6px; position:relative;
+    background:radial-gradient(circle at 30% 25%,#2e2942,#14111d); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; font-size:24px;
+  }
+  .slot:hover { border-color:#f0c34a; }
+  .slot .key { position:absolute; top:-2px; left:2px; font-size:10px; color:#c9a54a; }
+  .slot .cd { position:absolute; inset:0; background:rgba(0,0,0,.75); color:#fff; font-size:16px;
+    display:flex; align-items:center; justify-content:center; border-radius:4px; }
+  .slot .cost { position:absolute; bottom:1px; right:3px; font-size:10px; color:#7ab0ff; text-shadow:0 1px 2px #000; }
 
-    /* ===== ПЕЙЗАЖ: СЛОИ ГОР ===== */
-    .landscape {
-      position: absolute;
-      bottom: 0; left: 0;
-      width: 100%;
-      pointer-events: none;
-    }
-    .landscape svg { display: block; width: 100%; height: auto; }
-    .ridge-back  { opacity: .5; }
-    .ridge-mid   { opacity: .75; }
-    .mist {
-      position: absolute;
-      bottom: 18%;
-      width: 140%;
-      left: -20%;
-      height: 180px;
-      background: radial-gradient(ellipse at center, rgba(179, 154, 255, .18) 0%, transparent 70%);
-      animation: mistDrift 14s ease-in-out infinite alternate;
-    }
-    @keyframes mistDrift {
-      from { transform: translateX(-6%); }
-      to   { transform: translateX(6%); }
-    }
+  /* Чат */
+  #chat {
+    position:absolute; left:12px; bottom:14px; width:330px; height:130px; overflow-y:auto;
+    background:rgba(10,8,16,.72); border:1px solid #3a3450; border-radius:4px; padding:6px 8px;
+    font-size:12px; line-height:1.5; color:#cfc4a6; pointer-events:auto;
+  }
+  #chat .sys { color:#7ab07a; } #chat .warn { color:#e08a5a; } #chat .loot { color:#9a8aff; } #chat .say { color:#f0c34a; }
 
-    /* ===== ПАРУЯЩИЕ ОСКОЛКИ ===== */
-    .shard {
-      position: absolute;
-      opacity: .85;
-      filter: drop-shadow(0 0 12px rgba(122, 231, 255, .6));
-      animation: floaty var(--t, 9s) ease-in-out infinite alternate;
-    }
-    @keyframes floaty {
-      from { transform: translateY(0) rotate(var(--r0, -8deg)); }
-      to   { transform: translateY(-26px) rotate(var(--r1, 10deg)); }
-    }
+  /* Мини-карта */
+  #minimapWrap { position:absolute; right:12px; top:12px; text-align:center; }
+  #minimap { border:2px solid #6b5a2e; border-radius:4px; background:#0d0b13; }
+  #zoneName { color:#e8dcb8; font-size:13px; margin-top:4px; text-shadow:0 1px 3px #000; letter-spacing:1px; }
 
-    /* ===== РАЗДЕЛЫ ===== */
-    .section {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 90px 24px;
-      position: relative;
-    }
-    .section h2 {
-      font-size: clamp(1.5rem, 3.5vw, 2.4rem);
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      text-align: center;
-      margin-bottom: 14px;
-      color: var(--crystal);
-    }
-    .section .lead {
-      text-align: center;
-      color: var(--text-dim);
-      max-width: 640px;
-      margin: 0 auto 56px;
-    }
-    .divider {
-      width: 120px; height: 1px;
-      margin: 0 auto 18px;
-      background: linear-gradient(90deg, transparent, var(--crystal), transparent);
-    }
+  /* Кнопки меню */
+  #menuBtns { position:absolute; right:12px; bottom:14px; display:flex; flex-direction:column; gap:6px; pointer-events:auto; }
+  .mBtn { width:46px; height:46px; font-size:20px; background:radial-gradient(circle at 30% 25%,#2e2942,#14111d);
+    border:2px solid #6b5a2e; border-radius:6px; cursor:pointer; color:#e8dcb8; }
+  .mBtn:hover { border-color:#f0c34a; }
 
-    /* ===== КАРТОЧКИ ОСКОЛКОВ ===== */
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 28px;
-    }
-    .card {
-      position: relative;
-      padding: 34px 28px;
-      border-radius: 18px;
-      background: linear-gradient(160deg, rgba(122, 231, 255, .06), rgba(179, 154, 255, .04));
-      border: 1px solid rgba(122, 231, 255, .18);
-      overflow: hidden;
-      transition: transform .4s ease, box-shadow .4s ease, border-color .4s ease;
-    }
-    .card::before {
-      content: '';
-      position: absolute;
-      top: -60%; left: -60%;
-      width: 220%; height: 220%;
-      background: conic-gradient(from 0deg, transparent 0deg, rgba(122, 231, 255, .12) 60deg, transparent 120deg);
-      animation: spin 9s linear infinite;
-      pointer-events: none;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .card:hover {
-      transform: translateY(-8px);
-      border-color: rgba(122, 231, 255, .55);
-      box-shadow: var(--glow);
-    }
-    .card .icon { font-size: 2rem; margin-bottom: 14px; }
-    .card h3 { margin-bottom: 10px; letter-spacing: .06em; }
-    .card p { color: var(--text-dim); font-size: .95rem; }
+  /* Инвентарь */
+  #invPanel { right:60px; top:70px; width:330px; }
+  #invPanel .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
+  .iSlot {
+    aspect-ratio:1; background:#0d0b13; border:1px solid #3a3450; border-radius:4px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; font-size:22px; position:relative;
+  }
+  .iSlot:hover { border-color:#f0c34a; }
+  .iSlot .qty { position:absolute; bottom:1px; right:3px; font-size:10px; color:#fff; text-shadow:0 1px 2px #000; }
+  .rarity-0{color:#aaa}.rarity-1{color:#5dd35d}.rarity-2{color:#5aa0ff}.rarity-3{color:#b45aff}.rarity-4{color:#ffa030}
+  #charInfo { font-size:13px; color:#cfc4a6; line-height:1.7; margin-bottom:6px; }
+  #equipInfo { font-size:12px; color:#9c8f6e; margin-top:8px; border-top:1px solid #3a3450; padding-top:8px; line-height:1.6; }
 
-    /* ===== ХРОНИКА ===== */
-    .timeline { position: relative; max-width: 620px; margin: 0 auto; }
-    .timeline::before {
-      content: '';
-      position: absolute;
-      left: 12px; top: 6px; bottom: 6px;
-      width: 2px;
-      background: linear-gradient(180deg, var(--crystal), var(--crystal-soft), transparent);
-    }
-    .event {
-      position: relative;
-      padding-left: 44px;
-      margin-bottom: 34px;
-    }
-    .event::before {
-      content: '';
-      position: absolute;
-      left: 6px; top: 7px;
-      width: 14px; height: 14px;
-      background: var(--bg-deep);
-      border: 2px solid var(--crystal);
-      transform: rotate(45deg);
-      box-shadow: var(--glow);
-    }
-    .event .era {
-      color: var(--amber);
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      font-size: .8rem;
-    }
-    .event p { color: var(--text-dim); }
+  /* Квесты */
+  #questPanel { right:60px; top:70px; width:330px; max-height:70vh; overflow-y:auto; }
+  .qBlock { border:1px solid #3a3450; border-radius:6px; padding:8px 10px; margin-bottom:8px; font-size:13px; line-height:1.5; }
+  .qBlock .qt { color:#f0c34a; } .qBlock .done { color:#7ab07a; }
 
-    /* ===== ПОЯВЛЕНИЕ ПРИ ПРОКРУТКЕ ===== */
-    .reveal {
-      opacity: 0;
-      transform: translateY(36px);
-      transition: opacity .8s ease, transform .8s ease;
-    }
-    .reveal.visible { opacity: 1; transform: none; }
+  /* Диалог NPC */
+  #dialog {
+    left:50%; bottom:110px; transform:translateX(-50%); width:480px; display:none;
+  }
+  #dialogText { font-size:14px; line-height:1.6; margin-bottom:10px; color:#e8dcb8; }
+  #dialogBtns { display:flex; gap:8px; flex-wrap:wrap; }
+  .dBtn { background:#2e2942; border:1px solid #6b5a2e; color:#e8dcb8; padding:6px 14px; border-radius:4px;
+    cursor:pointer; font-size:13px; font-family:Georgia; }
+  .dBtn:hover { border-color:#f0c34a; color:#f0c34a; }
+  .dBtn:disabled { opacity:.4; cursor:default; }
 
-    footer {
-      text-align: center;
-      padding: 50px 20px 40px;
-      color: var(--text-dim);
-      font-size: .85rem;
-      border-top: 1px solid rgba(122, 231, 255, .12);
-    }
+  /* Смерть */
+  #deathScreen { position:absolute; inset:0; z-index:40; display:none; align-items:center; justify-content:center;
+    flex-direction:column; background:rgba(40,0,0,.55); color:#e8dcb8; }
+  #deathScreen h1 { color:#e04a3a; font-size:40px; margin-bottom:20px; text-shadow:0 0 20px #e04a3a66; }
 
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
-      .reveal { opacity: 1; transform: none; }
-    }
-  </style>
+  /* Всплывающий текст урона — рисуем на canvas */
+  #tooltip {
+    position:absolute; z-index:30; background:#0d0b13ee; border:1px solid #6b5a2e; border-radius:4px;
+    padding:8px 10px; font-size:12px; color:#e8dcb8; pointer-events:none; display:none; max-width:220px; line-height:1.5;
+  }
+</style>
 </head>
 <body>
-  <div class="sky"></div>
-  <div class="dust" id="dust"></div>
 
-  <header class="hero">
-    <!-- Парящие осколки -->
-    <svg class="shard" style="top:14%; left:12%; --t:8s; --r0:-10deg; --r1:14deg;" width="46" height="70" viewBox="0 0 46 70">
-      <polygon points="23,0 46,26 34,70 8,58 0,22" fill="url(#g1)" opacity=".9"/>
-      <polygon points="23,0 34,70 8,58" fill="rgba(255,255,255,.25)"/>
-      <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#7ae7ff"/><stop offset="1" stop-color="#4b3fd6"/>
-      </linearGradient></defs>
-    </svg>
-    <svg class="shard" style="top:22%; right:14%; --t:11s; --r0:8deg; --r1:-12deg;" width="34" height="52" viewBox="0 0 34 52">
-      <polygon points="17,0 34,20 26,52 4,44 0,16" fill="url(#g2)"/>
-      <defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#b39aff"/><stop offset="1" stop-color="#2a1a4a"/>
-      </linearGradient></defs>
-    </svg>
-    <svg class="shard" style="bottom:38%; left:20%; --t:10s; --r0:6deg; --r1:-8deg;" width="24" height="38" viewBox="0 0 24 38">
-      <polygon points="12,0 24,14 18,38 3,32 0,12" fill="url(#g3)"/>
-      <defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#ffb454"/><stop offset="1" stop-color="#4b3fd6"/>
-      </linearGradient></defs>
-    </svg>
+<canvas id="game"></canvas>
 
-    <h1>Долина Осколков</h1>
-    <p class="subtitle">Здесь, между хребтами из чёрного стекла, застыли обломки разбитого когда-то неба. Каждый осколок всё ещё помнит тот день.</p>
-    <a class="cta" href="#shards">Спуститься в долину</a>
+<div id="hud">
+  <div id="playerFrame">
+    <div class="nm" id="pName">—</div>
+    <div class="bar"><div class="fill" id="hpFill"></div><div class="txt" id="hpTxt"></div></div>
+    <div class="bar"><div class="fill" id="mpFill"></div><div class="txt" id="mpTxt"></div></div>
+    <div class="bar" id="xpBar"><div class="fill" id="xpFill"></div><div class="txt" id="xpTxt"></div></div>
+  </div>
+  <div id="targetFrame">
+    <div class="nm" id="tName"></div>
+    <div class="bar" style="width:160px"><div class="fill" id="tHpFill" style="background:linear-gradient(180deg,#e04a3a,#7a1508)"></div><div class="txt" id="tHpTxt"></div></div>
+  </div>
+  <div id="hotbar"></div>
+  <div id="chat"></div>
+  <div id="minimapWrap"><canvas id="minimap" width="150" height="150"></canvas><div id="zoneName"></div></div>
+  <div id="menuBtns">
+    <button class="mBtn" onclick="togglePanel('invPanel')" title="Инвентарь (I)">🎒</button>
+    <button class="mBtn" onclick="togglePanel('questPanel')" title="Журнал (J)">📜</button>
+    <button class="mBtn" onclick="saveGame()" title="Сохранить">💾</button>
+  </div>
+</div>
 
-    <div class="mist"></div>
-    <!-- Слои гор -->
-    <div class="landscape">
-      <svg class="ridge-back" viewBox="0 0 1440 220" preserveAspectRatio="none">
-        <path d="M0,220 L0,140 180,60 340,150 520,40 700,130 880,55 1060,150 1240,70 1440,140 1440,220 Z" fill="#1b1440"/>
-      </svg>
-      <svg class="ridge-mid" viewBox="0 0 1440 180" preserveAspectRatio="none">
-        <path d="M0,180 L0,110 220,50 430,130 640,35 860,120 1080,45 1300,125 1440,80 1440,180 Z" fill="#120e30"/>
-      </svg>
-      <svg viewBox="0 0 1440 140" preserveAspectRatio="none">
-        <path d="M0,140 L0,80 260,25 520,95 780,20 1040,90 1280,40 1440,85 1440,140 Z" fill="#0a0a1a"/>
-        <!-- Кристаллы в долине -->
-        <polygon points="700,140 716,90 732,140" fill="#7ae7ff" opacity=".85"/>
-        <polygon points="710,140 716,90 722,140" fill="#eafcff" opacity=".8"/>
-        <polygon points="740,140 752,104 764,140" fill="#b39aff" opacity=".7"/>
-        <polygon points="668,140 678,110 688,140" fill="#7ae7ff" opacity=".6"/>
-      </svg>
+<div class="panel" id="invPanel"><span class="close" onclick="togglePanel('invPanel')">✕</span>
+  <h2>Снаряжение</h2>
+  <div id="charInfo"></div>
+  <div id="invGrid" class="grid"></div>
+  <div id="equipInfo"></div>
+</div>
+
+<div class="panel" id="questPanel"><span class="close" onclick="togglePanel('questPanel')">✕</span>
+  <h2>Журнал заданий</h2>
+  <div id="questList"></div>
+</div>
+
+<div class="panel" id="dialog">
+  <span class="close" onclick="closeDialog()">✕</span>
+  <h2 id="dialogTitle">Старейшина Осколочной Долины</h2>
+  <div id="dialogText"></div>
+  <div id="dialogBtns"></div>
+</div>
+
+<div id="deathScreen">
+  <h1>Вы пали в бою…</h1>
+  <button class="goldBtn" onclick="respawn()">Возродиться в лагере</button>
+</div>
+
+<div id="login">
+  <h1>ДОЛИНА ОСКОЛКОВ</h1>
+  <div class="sub">Осколки древней магии разбросаны по долине… Сумеешь собрать их все?</div>
+  <input id="nameInput" maxlength="14" placeholder="Имя героя">
+  <div class="classes">
+    <div class="classCard sel" data-i="0">
+      <div class="icon">⚔️</div><div class="cname">Воин</div>
+      <div class="cdesc">Мастер клинка. Много здоровья, сокрушительный «Вихрь» бьёт по площади.</div>
     </div>
-  </header>
-
-  <section class="section" id="shards">
-    <div class="divider"></div>
-    <h2 class="reveal">Осколки</h2>
-    <p class="lead reveal">Три великих обломка определяют жизнь долины. К ним идут паломники, вокруг них стоят города, их боятся и им молятся.</p>
-
-    <div class="cards">
-      <article class="card reveal">
-        <div class="icon">💎</div>
-        <h3>Слезающее Небо</h3>
-        <p>Крупнейший осколок, зависший над провалом. Каждую полночь с его грани срывается капля света и падает вниз — девять лет подряд, и никто не знает, куда она девается.</p>
-      </article>
-      <article class="card reveal">
-        <div class="icon">⚔️</div>
-        <h3>Клинок Забвения</h3>
-        <p>Узкий осколок, воткнувшийся в скалу остриём вниз. Металл, что касается его тени, забывает, каким был раньше, — поэтому у подножия куют мечи для тех, кто хочет начать заново.</p>
-      </article>
-      <article class="card reveal">
-        <div class="icon">🌙</div>
-        <h3>Тихий Рог</h3>
-        <p>Маленький, но самый странный: ночью он светится в такт несуществующей луне. Старики говорят, что это не осколок неба, а обломок того, что небом было раньше.</p>
-      </article>
+    <div class="classCard" data-i="1">
+      <div class="icon">🔮</div><div class="cname">Маг</div>
+      <div class="cdesc">Повелитель огня. Огненные шары летят издалека, «Метеор» сжигает всё вокруг.</div>
     </div>
-  </section>
-
-  <section class="section">
-    <div class="divider"></div>
-    <h2 class="reveal">Хроника долины</h2>
-    <p class="lead reveal">Короткие вехи — как их записали хронисты Крепости Ветров.</p>
-
-    <div class="timeline">
-      <div class="event reveal">
-        <span class="era">Год Раскола</span>
-        <p>Небо треснуло. Осколки упали в узкую долину между хребтов и… не разбились дальше.</p>
-      </div>
-      <div class="event reveal">
-        <span class="era">Эпоха Молчания</span>
-        <p>Ни одна птица не пересекала долину сорок два года. Люди ушли, остались только каменотёсы.</p>
-      </div>
-      <div class="event reveal">
-        <span class="era">Возвращение</span>
-        <p>Первая караванная тропа. Вокруг Клинка Забвения вырос город Забытое — названный в честь того, что все там оставляют за спиной.</p>
-      </div>
-      <div class="event reveal">
-        <span class="era">Наши дни</span>
-        <p>Долина живёт при свете осколков. Небо над ней всё ещё хранит тонкую трещину, но она больше не растёт. Пока.</p>
-      </div>
+    <div class="classCard" data-i="2">
+      <div class="icon">🏹</div><div class="cname">Лучник</div>
+      <div class="cdesc">Быстрый стрелок. Меткие выстрелы на дистанции и ураган «Града стрел».</div>
     </div>
-  </section>
+  </div>
+  <button class="goldBtn" id="startBtn" disabled>В ДОЛИНУ</button>
+</div>
 
-  <footer>
-    «Осколок не помнит, что был небом. Но помнит, что падал.»
-    <br>Долина Осколков · краеведческий свод Крепости Ветров
-  </footer>
+<script>
+'use strict';
+// ============================================================
+//  ДОЛИНА ОСКОЛКОВ — мини-MMORPG в одном файле
+// ============================================================
+const W = () => innerWidth, H = () => innerHeight;
+const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+function resize(){ cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener('resize', resize); resize();
 
-  <script>
-    // Звёздная пыль
-    const dust = document.getElementById('dust');
-    for (let i = 0; i < 90; i++) {
-      const s = document.createElement('span');
-      s.style.left = Math.random() * 100 + '%';
-      s.style.top = Math.random() * 100 + '%';
-      s.style.animationDelay = (Math.random() * 3) + 's';
-      s.style.animationDuration = (2 + Math.random() * 4) + 's';
-      dust.appendChild(s);
+// ---------- Классы ----------
+const CLASSES = [
+  { name:'Воин',  icon:'⚔️', hp:140, mp:40, atk:14, def:6, spd:2.4, range:46, color:'#d06a3a',
+    abilities:[
+      {name:'Мощный удар', icon:'💥', mp:10, cd:3,  type:'melee', mult:2.2, desc:'Мощный удар по цели (x2.2)'},
+      {name:'Вихрь',       icon:'🌀', mp:22, cd:8,  type:'aoe',   mult:1.4, radius:130, desc:'Круговой удар по всем врагам рядом (x1.4)'},
+      {name:'Боевой клич', icon:'💪', mp:15, cd:15, type:'buff',  mult:1.5, dur:10, desc:'+50% к урону на 10 сек'},
+    ]},
+  { name:'Маг',   icon:'🔮', hp:90,  mp:120, atk:18, def:2, spd:2.2, range:300, color:'#7a5aff',
+    abilities:[
+      {name:'Огненный шар', icon:'🔥', mp:12, cd:2,  type:'proj', mult:2.0, spd:7, desc:'Снаряд, бьющий цель (x2.0)'},
+      {name:'Метеор',       icon:'☄️', mp:35, cd:9,  type:'aoe',  mult:1.8, radius:140, desc:'Взрыв по площади (x1.8)'},
+      {name:'Ледяной панцирь', icon:'❄️', mp:20, cd:14, type:'shield', mult:0, dur:8, desc:'Поглощает урон 8 сек'},
+    ]},
+  { name:'Лучник', icon:'🏹', hp:105, mp:70, atk:15, def:3, spd:2.9, range:340, color:'#5aa05a',
+    abilities:[
+      {name:'Меткий выстрел', icon:'🎯', mp:8, cd:1.5, type:'proj', mult:1.9, spd:10, desc:'Быстрая стрела (x1.9)'},
+      {name:'Град стрел',     icon:'🏹', mp:28, cd:9,  type:'aoe',  mult:1.3, radius:150, desc:'Ливень стрел по площади (x1.3)'},
+      {name:'Кувырок',        icon:'💨', mp:10, cd:6,  type:'dash', mult:0, desc:'Рывок вперёд'},
+    ]},
+];
+
+// ---------- Враги ----------
+const ENEMY_TYPES = {
+  slime:    {name:'Слизень долины',  hp:35,  dmg:6,  xp:12, gold:3,  spd:1.0, r:14, color:'#5dd35d', aggro:130, atkCd:1.2},
+  wolf:     {name:'Тощий волк',      hp:55,  dmg:10, xp:22, gold:6,  spd:2.6, r:16, color:'#9a8a7a', aggro:200, atkCd:1.0},
+  skeleton: {name:'Костяной страж',  hp:85,  dmg:14, xp:40, gold:12, spd:1.8, r:18, color:'#d8d0c0', aggro:180, atkCd:1.3},
+  bandit:   {name:'Разбойник',       hp:120, dmg:18, xp:70, gold:25, spd:2.3, r:17, color:'#c05a4a', aggro:220, atkCd:1.1},
+  boss:     {name:'Владыка Осколков',hp:900, dmg:30, xp:600, gold:300, spd:2.0, r:34, color:'#b45aff', aggro:400, atkCd:1.6, boss:true},
+};
+
+const ZONES = [
+  {name:'Лагерь Лазуритовых',       x0:0,    x1:1400,  type:'camp'},
+  {name:'Слободские Поля',           x0:1400, x1:3000,  type:'field'},
+  {name:'Тёмный Лес',                x0:3000, x1:4600,  type:'forest'},
+  {name:'Костяные Пустоши',          x0:4600, x1:6200,  type:'swamp'},
+  {name:'Цитадель Осколков',         x0:6200, x1:7600,  type:'dungeon'},
+];
+const WORLD_W = 7600, WORLD_H = 2200;
+function zoneOf(x){ return ZONES.find(z => x >= z.x0 && x < z.x1) || ZONES[ZONES.length-1]; }
+
+// ---------- Состояние игры ----------
+let G = null;
+let player = null, enemies = [], projectiles = [], floats = [], loots = [];
+let target = null, keys = {}, camX = 0, camY = 0;
+let lastT = 0, invOpen = false, questOpen = false;
+
+const rand = (a,b) => a + Math.random()*(b-a);
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+
+// ---------- Чат ----------
+function chat(msg, cls='sys'){
+  const c = document.getElementById('chat');
+  const d = document.createElement('div'); d.className = cls; d.textContent = msg;
+  c.appendChild(d); while(c.children.length > 40) c.removeChild(c.firstChild);
+  c.scrollTop = c.scrollHeight;
+}
+
+// ---------- Всплывающие числа ----------
+function floatText(x, y, txt, color='#fff', big=false){
+  floats.push({x, y, txt, color, t:0, big});
+}
+
+// ---------- Персонаж ----------
+function newPlayer(name, ci){
+  const c = CLASSES[ci];
+  return {
+    name, ci, cls:c, x:600, y:1100, dir:0,
+    hp:c.hp, mp:c.mp, level:1, xp:0, gold:25,
+    str:0, agi:0, int:0,
+    weapon:null, armor:null,
+    inventory:[], potions:3, kills:{}, quests:{},
+    atkCd:0, buffT:0, shieldT:0, shieldAbs:0,
+    dead:false, anim:0,
+  };
+}
+const maxHp = p => p.cls.hp + p.level*12 + p.str*6 + (p.armor?p.armor.hp||0:0);
+const maxMp = p => p.cls.mp + p.level*8 + p.int*8;
+const atkOf = p => Math.round((p.cls.atk + p.level*2.2 + p.str*1.5 + (p.weapon?p.weapon.atk:0)) * (p.buffT>0?1.5:1));
+const defOf = p => p.cls.def + p.armor?p.cls.def + p.level*0.8 + (p.armor?p.armor.def:0) : p.cls.def;
+function xpNeed(l){ return Math.round(100 * Math.pow(1.45, l-1)); }
+
+// ---------- Предметы ----------
+const RARITY_NAMES = ['Обычный','Необычный','Редкий','Эпический','Легендарный'];
+const RARITY_COLORS = ['#aaa','#5dd35d','#5aa0ff','#b45aff','#ffa030'];
+const ICONS = {weapon:['🗡️','⚔️','🪓','🗡️','🗡️'], armor:['🛡️','🥋','🪖'], potion:'🧪', shard:'💎'};
+
+function rollItem(lv){
+  const r = Math.random();
+  let rarity = 0;
+  if (r < 0.015) rarity = 4; else if (r < 0.08) rarity = 3; else if (r < 0.22) rarity = 2; else if (r < 0.5) rarity = 1;
+  const mult = 1 + rarity*0.55;
+  const isW = Math.random() < 0.5;
+  const prefixes = isW
+    ? ['Ржавый','Прочный','Ста́левой','Рунный','Осколочный']
+    : ['Тряпичный','Кожаный','Клёпаный','Чешуйчатый','Драконий'];
+  const item = {
+    kind: isW?'weapon':'armor', rarity,
+    name: prefixes[rarity] + (isW?' клинок':' панцирь'),
+    icon: ICONS[isW?'weapon':'armor'][rarity % (isW?5:3)],
+  };
+  if (isW) item.atk = Math.round((4 + lv*2.6) * mult);
+  else { item.def = Math.round((2 + lv*1.4) * mult); item.hp = Math.round((6 + lv*3) * mult); }
+  return item;
+}
+
+// ---------- Задания ----------
+const QUESTS = [
+  {id:'q1', title:'Твари в полях',  npc:'Старейшина', text:'Слизни расплодились в Слободских Полях. Убей 6 слизней.',
+   goal:{slime:6},  gold:30, xp:60, item:true},
+  {id:'q2', title:'Волчья стая',    npc:'Старейшина', text:'Тощие волки режут скот. Убей 5 волков в Тёмном Лесу.',
+   goal:{wolf:5},   gold:60, xp:140, item:true},
+  {id:'q3', title:'Кости не спят',  npc:'Старейшина', text:'Костяные стражи встали из праха. Убей 6 стражей.',
+   goal:{skeleton:6}, gold:110, xp:300, item:true},
+  {id:'q4', title:'Разбойный промысел', npc:'Старейшина', text:'Разбойники грабят обозы в Пустошах. Разберись с 5 из них.',
+   goal:{bandit:5}, gold:200, xp:550, item:true},
+  {id:'q5', title:'Владыка Осколков', npc:'Старейшина', text:'Пришло время. Владыка Осколков ждёт тебя в Цитадели. Уничтожь его!',
+   goal:{boss:1},   gold:1000, xp:2000, item:true, final:true},
+];
+function questProgress(q){
+  const k = player.kills;
+  return Object.entries(q.goal).map(([t,n]) => `${ENEMY_TYPES[t].name}: ${Math.min(k[t]||0,n)}/${n}`).join(', ');
+}
+function questDone(q){ return Object.entries(q.goal).every(([t,n]) => (player.kills[t]||0) >= n); }
+
+// ---------- Спавн врагов ----------
+const SPAWN_TABLE = {
+  field:  [['slime',8],['wolf',3]],
+  forest: [['slime',4],['wolf',7],['skeleton',3]],
+  swamp:  [['skeleton',7],['bandit',5]],
+  dungeon:[['skeleton',4],['bandit',6],['boss',1]],
+};
+let spawnTimers = {};
+function spawnEnemy(type, x, y){
+  const t = ENEMY_TYPES[type];
+  const lvBonus = 1 + (player ? player.level*0.12 : 0);
+  const e = {
+    type, ...t, x, y,
+    maxHp: Math.round(t.hp * lvBonus), hp: Math.round(t.hp * lvBonus),
+    dmg: Math.round(t.dmg * lvBonus), xp: t.xp, gold: t.gold,
+    atkT: 0, wanderT: rand(1,3), wx: x, wy: y, hitT: 0, dead:false, respawnAt: 0,
+  };
+  enemies.push(e); return e;
+}
+function populate(){
+  for (const [zone, table] of Object.entries(SPAWN_TABLE)) {
+    const z = ZONES.find(z => z.type === zone); if (!z) continue;
+    for (const [type, count] of table) {
+      for (let i = 0; i < count; i++) {
+        const x = rand(z.x0+120, z.x1-120), y = rand(300, WORLD_H-300);
+        spawnEnemy(type, x, y);
+      }
     }
+  }
+  // Босс в конце
+  const dz = ZONES[4];
+  spawnEnemy('boss', dz.x1 - 200, WORLD_H/2);
+}
 
-    // Появление блоков при прокрутке
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(e => {
-        if (e.isIntersecting) {
-          e.target.classList.add('visible');
-          io.unobserve(e.target);
-        }
-      });
-    }, { threshold: .15 });
-    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+// ---------- Управление ----------
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  const k = e.key.toLowerCase();
+  if (!player) return;
+  if (k === 'i') togglePanel('invPanel');
+  if (k === 'j') togglePanel('questPanel');
+  if (k === 'tab') { e.preventDefault(); cycleTarget(); }
+  if (k === '1') useAbility(0); if (k === '2') useAbility(1); if (k === '3') useAbility(2);
+  if (k === 'escape') { closeDialog(); }
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
-    // Плавная прокрутка к якорю
-    document.querySelector('.cta').addEventListener('click', e => {
-      e.preventDefault();
-      document.getElementById('shards').scrollIntoView({ behavior: 'smooth' });
-    });
-  </script>
+cv.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+let mouseX = 0, mouseY = 0;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => {
+  if (!player || player.dead) return;
+  const wx = e.clientX + camX, wy = e.clientY + camY;
+  // клик по врагу — цель
+  const hit = enemies.find(en => !en.dead && Math.hypot(en.x-wx, en.y-wy) < en.r + 8);
+  if (hit) { target = hit; chat('Цель: ' + hit.name); return; }
+  // клик по луту — подобрать
+  const l = loots.find(lo => Math.hypot(lo.x-wx, lo.y-wy) < 26);
+  if (l) { pickLoot(l); return; }
+  // клик по NPC
+  if (Math.hypot(elder.x-wx, elder.y-wy) < 40) { openDialog(); return; }
+  if (e.button === 2) { moveGoal = {x:wx, y:wy}; } // ПКМ — идти
+});
+let moveGoal = null;
+
+function cycleTarget(){
+  const alive = enemies.filter(e => !e.dead && dist(e, player) < 700);
+  if (!alive.length) return;
+  const i = alive.indexOf(target);
+  target = alive[(i+1) % alive.length];
+}
+
+// ---------- Способности ----------
+function useAbility(i){
+  if (!player || player.dead) return;
+  const ab = player.cls.abilities[i];
+  if (ab.cdLeft > 0 || player.mp < ab.mp) { if (player.mp < ab.mp) chat('Не хватает маны!', 'warn'); return; }
+  if (ab.type === 'melee' || ab.type === 'proj') {
+    if (!target || target.dead || dist(target, player) > player.cls.range + 60) { chat('Нужна цель в радиусе!', 'warn'); return; }
+  }
+  player.mp -= ab.mp; ab.cdLeft = ab.cd;
+  if (ab.type === 'melee') dealDamage(target, Math.round(atkOf(player) * ab.mult), ab.name);
+  if (ab.type === 'proj') projectiles.push({x:player.x, y:player.y, tx:target, spd:ab.spd, dmg:Math.round(atkOf(player)*ab.mult), color:player.cls.color, name:ab.name, from:'player'});
+  if (ab.type === 'aoe') {
+    chat('→ ' + ab.name + '!', 'say');
+    for (const e of enemies) if (!e.dead && dist(e, player) < ab.radius) dealDamage(e, Math.round(atkOf(player)*ab.mult), ab.name);
+    floats.push({x:player.x, y:player.y-40, txt:ab.name, color:'#f0c34a', t:0, big:true});
+  }
+  if (ab.type === 'buff') { player.buffT = ab.dur; chat('Сила воинов наполняет вас!', 'say'); }
+  if (ab.type === 'shield') { player.shieldT = ab.dur; player.shieldAbs = player.level*30 + 40; chat('Ледяной панцирь активен!', 'say'); }
+  if (ab.type === 'dash') {
+    const d = 160, a = player.dir;
+    player.x += Math.cos(a)*d; player.y += Math.sin(a)*d; chat('Кувырок!', 'say');
+  }
+}
+
+function dealDamage(e, dmg, srcName){
+  if (e.dead) return;
+  const crit = Math.random() < 0.12;
+  if (crit) dmg = Math.round(dmg * 1.6);
+  e.hp -= dmg; e.hitT = 0.15;
+  floatText(e.x + rand(-8,8), e.y - e.r - 8, (crit?'Крит ':'') + '-' + dmg, crit ? '#ffd84a' : '#ff8a7a', crit);
+  if (!target || target.dead) target = e;
+  if (e.hp <= 0) killEnemy(e, srcName);
+}
+
+function killEnemy(e, by){
+  e.dead = true;
+  e.respawnAt = performance.now()/1000 + (e.boss ? 120 : 25);
+  player.kills[e.type] = (player.kills[e.type]||0) + 1;
+  gainXp(e.xp); player.gold += e.gold;
+  chat(`Убит: ${e.name}. +${e.xp} опыта, +${e.gold} золота.`, 'sys');
+  target = null;
+  // Лут
+  const chance = e.boss ? 1 : 0.3;
+  if (Math.random() < chance) loots.push({x:e.x, y:e.y, item:rollItem(player.level), t:0});
+  if (e.boss) { loots.push({x:e.x+30, y:e.y+10, item:rollItem(player.level+4), t:0}); chat('ВЛАДЫКА ПОВЕРЖЕН! Долина свободна… пока что.', 'say'); }
+  checkQuests();
+}
+
+function gainXp(xp){
+  player.xp += xp;
+  while (player.xp >= xpNeed(player.level)) {
+    player.xp -= xpNeed(player.level); player.level++;
+    player.hp = maxHp(player); player.mp = maxMp(player);
+    player.statPoints = (player.statPoints||0) + 3;
+    chat(`⭐ УРОВЕНЬ ${player.level}! Получено 3 очка характеристик.`, 'say');
+    floatText(player.x, player.y-50, 'УРОВЕНЬ ' + player.level + '!', '#f0c34a', true);
+  }
+}
+
+// ---------- Лут ----------
+function pickLoot(l){
+  loots = loots.filter(x => x !== l);
+  const it = l.item;
+  if (it.kind === 'potion') { player.potions++; chat(`Подобрано: ${it.name}`, 'loot'); return; }
+  player.inventory.push(it);
+  chat(`Подобрано: [${it.name}] (${RARITY_NAMES[it.rarity]})`, 'loot');
+  if (invOpen) renderInventory();
+}
+
+// ---------- Инвентарь ----------
+function equipItem(idx){
+  const it = player.inventory[idx];
+  if (!it) return;
+  player.inventory.splice(idx,1);
+  if (it.kind === 'weapon') { if (player.weapon) player.inventory.push(player.weapon); player.weapon = it; }
+  else { if (player.armor) player.inventory.push(player.armor); player.armor = it; }
+  player.hp = Math.min(player.hp, maxHp(player));
+  chat(`Экипировано: [${it.name}]`, 'loot');
+  renderInventory(); updateHUD();
+}
+function sellItem(idx){
+  const it = player.inventory[idx]; if (!it) return;
+  const price = (it.kind==='weapon'? it.atk*2 : (it.def+it.hp)*1.5) * (1+it.rarity);
+  player.inventory.splice(idx,1); player.gold += Math.round(price);
+  chat(`Продано за ${Math.round(price)} золота.`, 'sys');
+  renderInventory(); updateHUD();
+}
+function drinkPotion(){
+  if (player.potions <= 0) { chat('Зелий нет!', 'warn'); return; }
+  player.potions--; const heal = Math.round(maxHp(player)*0.35);
+  player.hp = Math.min(maxHp(player), player.hp + heal);
+  floatText(player.x, player.y-40, '+'+heal, '#5dd35d');
+  renderInventory();
+}
+
+function renderInventory(){
+  const ci = document.getElementById('charInfo');
+  ci.innerHTML = `Класс: ${player.cls.name} · Уровень: <b>${player.level}</b><br>
+  Атака: <b style="color:#e08a5a">${atkOf(player)}</b> · Защита: <b style="color:#5aa0ff">${Math.round(defOf(player))}</b> · Золото: <b style="color:#f0c34a">${player.gold}</b><br>
+  Зелья здоровья: ${player.potions} <span class="dBtn" style="display:inline-block;padding:2px 10px;margin-left:6px" onclick="drinkPotion()">Выпить</span><br>
+  Очки характеристик: <b style="color:#f0c34a">${player.statPoints||0}</b>
+  ${player.statPoints ? `<br><span class="dBtn" style="padding:2px 10px" onclick="spend('str')">+Сила</span>
+  <span class="dBtn" style="padding:2px 10px" onclick="spend('int')">+Разум</span>` : ''}`;
+  const grid = document.getElementById('invGrid'); grid.innerHTML = '';
+  for (let i = 0; i < 25; i++) {
+    const d = document.createElement('div'); d.className = 'iSlot';
+    const it = player.inventory[i];
+    if (it) {
+      d.innerHTML = `<span class="rarity-${it.rarity}">${it.icon}</span>`;
+      d.onmouseenter = e => showTooltip(e, it); d.onmouseleave = hideTooltip;
+      d.onclick = () => equipItem(i); d.oncontextmenu = e => { e.preventDefault(); sellItem(i); };
+    }
+    grid.appendChild(d);
+  }
+  const eq = document.getElementById('equipInfo');
+  eq.innerHTML = `Оружие: ${player.weapon ? `<span class="rarity-${player.weapon.rarity}">${player.weapon.name} (атака +${player.weapon.atk})</span>` : '—'}<br>
+  Броня: ${player.armor ? `<span class="rarity-${player.armor.rarity}">${player.armor.name} (защита +${player.armor.def}, здоровье +${player.armor.hp})</span>` : '—'}<br>
+  <i style="color:#6b5a2e">ЛКМ — надеть · ПКМ — продать</i>`;
+}
+function spend(s){
+  if ((player.statPoints||0) <= 0) return;
+  player.statPoints--; player[s]++;
+  if (s==='str') player.hp = Math.min(player.hp+6, maxHp(player));
+  if (s==='int') player.mp = Math.min(player.mp+8, maxMp(player));
+  renderInventory(); updateHUD();
+}
+
+// ---------- Тултип ----------
+function showTooltip(e, it){
+  const t = document.getElementById('tooltip');
+  t.innerHTML = `<b class="rarity-${it.rarity}">${it.icon} ${it.name}</b><br>
+  Качество: ${RARITY_NAMES[it.rarity]}<br>
+  ${it.kind==='weapon' ? `Атака: +${it.atk}` : `Защита: +${it.def}<br>Здоровье: +${it.hp}`}`;
+  t.style.display = 'block';
+  t.style.left = Math.min(e.clientX+14, innerWidth-240) + 'px';
+  t.style.top = (e.clientY+14) + 'px';
+}
+function hideTooltip(){ document.getElementById('tooltip').style.display = 'none'; }
+
+// ---------- Квесты ----------
+function checkQuests(){
+  for (const q of QUESTS) if (questDone(q) && !player.quests[q.id]) {
+    player.quests[q.id] = 'ready';
+    chat(`📜 Задание «${q.title}» выполнено! Вернитесь к Старейшине.`, 'warn');
+  }
+}
+function toggleQuest(qid){
+  const q = QUESTS.find(x => x.id === qid);
+  if (player.quests[qid]) return;
+  player.quests[qid] = 'active';
+  chat(`📜 Принято задание: «${q.title}»`, 'say');
+  renderQuests();
+}
+function renderQuests(){
+  const el = document.getElementById('questList'); el.innerHTML = '';
+  for (const q of QUESTS) {
+    const st = player.quests[q.id];
+    if (!st) continue;
+    const d = document.createElement('div'); d.className = 'qBlock';
+    const prog = questProgress(q);
+    d.innerHTML = `<div class="qt">${q.title}</div>${q.text}<br>
+      Прогресс: ${st==='done' ? '<span class="done">Выполнено ✓</span>' : prog}
+      ${st==='ready' ? ' <span class="done">— сдать Старейшине!</span>' : ''}`;
+    el.appendChild(d);
+  }
+}
+
+// ---------- NPC и диалог ----------
+const elder = {x:600, y:1020, name:'Старейшина Осколочной Долины'};
+function openDialog(){
+  document.getElementById('dialog').style.display = 'block';
+  const btns = document.getElementById('dialogBtns'); btns.innerHTML = '';
+  const readyQ = QUESTS.filter(q => player.quests[q.id] === 'ready');
+  const availQ = QUESTS.filter(q => !player.quests[q.id] && QUESTS.findIndex(x=>x.id===q.id) <= QUESTS.findIndex(x=>x.id===(Object.keys(player.quests).pop()||'q1')));
+  const activeQ = QUESTS.find(q => player.quests[q.id] === 'active');
+  let text = 'Добро пожаловать в долину, герой. Осколки древней магии пробудили тьму…';
+  if (readyQ.length) {
+    text = 'Ты справился! Держи награду — она заслужена.';
+    for (const q of readyQ) {
+      const b = document.createElement('button'); b.className = 'dBtn';
+      b.textContent = `Сдать: «${q.title}» (+${q.gold} золота, +${q.xp} опыта)`;
+      b.onclick = () => {
+        player.quests[q.id] = 'done'; player.gold += q.gold; gainXp(q.xp);
+        if (q.item) { const it = rollItem(player.level + 2); player.inventory.push(it); chat(`Награда: [${it.name}] (${RARITY_NAMES[it.rarity]})`, 'loot'); }
+        chat(`Задание «${q.title}» сдано!`, 'say'); openDialog();
+      };
+      btns.appendChild(b);
+    }
+  } else if (activeQ) {
+    text = `Как продвигается «${activeQ.title}»? (${questProgress(activeQ)})`;
+  } else {
+    const next = QUESTS.find(q => !player.quests[q.id]);
+    if (next) {
+      text = next.text;
+      const b = document.createElement('button'); b.className = 'dBtn'; b.textContent = `Принять: «${next.title}»`;
+      b.onclick = () => { toggleQuest(next.id); openDialog(); };
+      btns.appendChild(b);
+    } else text = 'Ты сделал всё, что мог наш герой. Долина в долгу перед тобой!';
+  }
+  document.getElementById('dialogText').textContent = text;
+  const healB = document.createElement('button'); healB.className = 'dBtn'; healB.textContent = 'Отдохнуть у костра (лечение, 5 золота)';
+  healB.disabled = player.gold < 5 || player.hp >= maxHp(player);
+  healB.onclick = () => { player.gold -= 5; player.hp = maxHp(player); player.mp = maxMp(player); chat('Отдых у костра вернул силы.', 'sys'); openDialog(); updateHUD(); };
+  btns.appendChild(healB);
+}
+function closeDialog(){ document.getElementById('dialog').style.display = 'none'; }
+
+// ---------- HUD ----------
+function updateHUD(){
+  if (!player) return;
+  document.getElementById('pName').textContent = `${player.cls.icon} ${player.name} · ур.${player.level}`;
+  document.getElementById('hpFill').style.transform = `scaleX(${player.hp/maxHp(player)})`;
+  document.getElementById('hpTxt').textContent = `${Math.round(player.hp)} / ${maxHp(player)}`;
+  document.getElementById('mpFill').style.transform = `scaleX(${player.mp/maxMp(player)})`;
+  document.getElementById('mpTxt').textContent = `${Math.round(player.mp)} / ${maxMp(player)}`;
+  document.getElementById('xpFill').style.transform = `scaleX(${player.xp/xpNeed(player.level)})`;
+  document.getElementById('xpTxt').textContent = `Опыт: ${player.xp} / ${xpNeed(player.level)}`;
+  const tf = document.getElementById('targetFrame');
+  if (target && !target.dead) {
+    tf.style.display = 'block';
+    document.getElementById('tName').textContent = `${target.boss?'☠ ':''}${target.name}`;
+    document.getElementById('tHpFill').style.transform = `scaleX(${Math.max(0,target.hp/target.maxHp)})`;
+    document.getElementById('tHpTxt').textContent = `${Math.max(0,Math.round(target.hp))} / ${target.maxHp}`;
+  } else { tf.style.display = 'none'; if (target && target.dead) target = null; }
+  document.getElementById('zoneName').textContent = '❖ ' + zoneOf(player.x).name;
+}
+
+// Хотбар
+function buildHotbar(){
+  const hb = document.getElementById('hotbar'); hb.innerHTML = '';
+  if (!player) return;
+  const cells = [
+    {icon:'🗡️', key:'ЛКМ', fn:()=>autoAttack(), cd:()=>player.atkCd, cost:''},
+    ...player.cls.abilities.map((ab,i) => ({
+      icon:ab.icon, key:(i+1), fn:()=>useAbility(i), cd:()=>ab.cdLeft, cost:ab.mp, tip:ab.name+': '+ab.desc
+    })),
+    {icon:'🧪', key:'Q', fn:()=>drinkPotion(), cd:()=>0, cost:''},
+  ];
+  for (const c of cells) {
+    const d = document.createElement('div'); d.className = 'slot'; d.title = c.tip || 'Автоатака';
+    d.innerHTML = `<span class="key">${c.key}</span>${c.icon}<span class="cost">${c.cost}</span><div class="cd" style="display:none"></div>`;
+    d.onclick = c.fn;
+    c.el = d; hb.appendChild(d);
+    hotbarCells.push(c);
+  }
+}
+let hotbarCells = [];
+function updateHotbar(){
+  for (const c of hotbarCells) {
+    const cd = c.cd(), cdEl = c.el.querySelector('.cd');
+    if (cd > 0.05) { cdEl.style.display = 'flex'; cdEl.textContent = Math.ceil(cd); }
+    else cdEl.style.display = 'none';
+  }
+}
+
+function togglePanel(id){
+  const p = document.getElementById(id);
+  const show = p.style.display !== 'block';
+  ['invPanel','questPanel'].forEach(x => document.getElementById(x).style.display = 'none');
+  p.style.display = show ? 'block' : 'none';
+  if (id==='invPanel' && show) renderInventory();
+  if (id==='questPanel' && show) renderQuests();
+}
+
+// ---------- Автоатака ----------
+function autoAttack(){
+  if (!player || player.dead || player.atkCd > 0) return;
+  if (!target || target.dead || dist(target, player) > player.cls.range) {
+    const near = enemies.filter(e => !e.dead && dist(e,player) < player.cls.range)
+      .sort((a,b) => dist(a,player)-dist(b,player))[0];
+    if (!near) { chat('Нет цели рядом!', 'warn'); return; }
+    target = near;
+  }
+  player.atkCd = 0.9;
+  const d = dist(player, target);
+  if (player.cls.name === 'Маг' || player.cls.name === 'Лучник') {
+    projectiles.push({x:player.x, y:player.y, tx:target, spd:player.cls.name==='Маг'?8:11,
+      dmg:atkOf(player), color:player.cls.color, name:'выстрел', from:'player'});
+  } else dealDamage(target, atkOf(player), 'удар');
+}
+
+// ---------- Смерть / возрождение ----------
+function die(){
+  player.dead = true; player.hp = 0;
+  document.getElementById('deathScreen').style.display = 'flex';
+  const lost = Math.round(player.gold * 0.1); player.gold -= lost;
+  chat(`Вы погибли. Потеряно ${lost} золота.`, 'warn');
+}
+function respawn(){
+  player.dead = false; player.x = 600; player.y = 1100; target = null; moveGoal = null;
+  player.hp = maxHp(player); player.mp = maxMp(player);
+  document.getElementById('deathScreen').style.display = 'none';
+  for (const e of enemies) if (!e.boss) e.dead = true, e.respawnAt = 0;
+  chat('Вы возродились в лагере.', 'sys');
+}
+
+// ---------- Сохранение ----------
+function saveGame(){
+  if (!player) return;
+  localStorage.setItem('dolina_save', JSON.stringify({player:{...player, cls:player.ci}}));
+  chat('Игра сохранена. 💾', 'sys');
+}
+function loadGame(){
+  const s = localStorage.getItem('dolina_save'); if (!s) return false;
+  try {
+    const d = JSON.parse(s);
+    player = d.player; player.cls = CLASSES[player.ci];
+    return true;
+  } catch(e){ return false; }
+}
+setInterval(saveGame, 30000);
+
+// ---------- Отрисовка мира ----------
+function drawWorld(){
+  ctx.save(); ctx.translate(-camX, -camY);
+  const z0 = zoneOf(camX), z1 = zoneOf(camX + W());
+  for (const z of ZONES) {
+    if (z.x1 < camX - 100 || z.x0 > camX + W() + 100) continue;
+    const colors = {camp:['#3a4a2e','#465436'], field:['#4a5a32','#56663c'], forest:['#25381e','#2e4424'], swamp:['#2e3a2a','#3a4630'], dungeon:['#2a2430','#332c3a']};
+    const [c1,c2] = colors[z.type];
+    const grd = ctx.createLinearGradient(z.x0, 0, z.x1, 0);
+    grd.addColorStop(0,c1); grd.addColorStop(1,c2);
+    ctx.fillStyle = grd; ctx.fillRect(z.x0, 0, z.x1-z.x0, WORLD_H);
+    // Декор (детерминированный по seed)
+    for (let i = 0; i < 60; i++) {
+      const sx = z.x0 + ((i*8191 + z.x0*31) % (z.x1-z.x0));
+      const sy = (i*4517) % WORLD_H;
+      if (sy < camY - 50 || sy > camY + H() + 50) continue;
+      ctx.globalAlpha = 0.5;
+      if (z.type === 'forest' || z.type === 'camp') { // деревья
+        ctx.fillStyle = '#1a2412'; ctx.beginPath(); ctx.ellipse(sx, sy, 16, 22, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#2e4424'; ctx.beginPath(); ctx.ellipse(sx, sy-10, 12, 14, 0, 0, 7); ctx.fill();
+      } else if (z.type === 'dungeon') { // руины
+        ctx.fillStyle = '#463c50'; ctx.fillRect(sx, sy, 26, 40); ctx.fillStyle = '#5a4e64'; ctx.fillRect(sx+4, sy-8, 18, 8);
+      } else { // камни и трава
+        ctx.fillStyle = z.type==='swamp' ? '#3a3a2a' : '#5a6a44';
+        ctx.beginPath(); ctx.arc(sx, sy, 5 + (i%4)*2, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // Границы зоны
+    if (z.x0 > 0) {
+      ctx.fillStyle = '#00000055'; ctx.fillRect(z.x0-6, 0, 12, WORLD_H);
+      ctx.save(); ctx.translate(z.x0, WORLD_H/2); ctx.rotate(-Math.PI/2);
+      ctx.fillStyle = '#e8dcb866'; ctx.font = '20px Georgia'; ctx.textAlign='center';
+      ctx.fillText(z.name, 0, 0); ctx.restore();
+    }
+  }
+  // Костёр в лагере
+  drawCircle(elder.x, elder.y+50, 20, '#e07a2a'); drawCircle(elder.x, elder.y+50, 12, '#f0c34a');
+  drawNPC(); drawLoots(); drawEnemies(); drawProjectiles(); drawPlayer();
+  drawFloats();
+  ctx.restore();
+}
+function drawCircle(x,y,r,c){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
+
+function drawNPC(){
+  drawCircle(elder.x, elder.y, 16, '#3a5a8a'); drawCircle(elder.x-5, elder.y-4, 4, '#fff');
+  drawCircle(elder.x+5, elder.y-4, 4, '#fff');
+  ctx.fillStyle = '#f0c34a'; ctx.font = '13px Georgia'; ctx.textAlign = 'center';
+  ctx.fillText('❗ Старейшина', elder.x, elder.y - 28);
+}
+
+function drawPlayer(){
+  if (!player) return;
+  const bob = Math.sin(player.anim*8)*2;
+  // тень
+  ctx.fillStyle = '#00000044'; ctx.beginPath(); ctx.ellipse(player.x, player.y+16, 16, 6, 0, 0, 7); ctx.fill();
+  drawCircle(player.x, player.y+bob, 15, player.cls.color);
+  drawCircle(player.x, player.y-6+bob, 8, '#e8dcb8');
+  if (player.buffT > 0) { ctx.strokeStyle = '#f0c34a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(player.x, player.y, 22, 0, 7); ctx.stroke(); }
+  if (player.shieldT > 0) { ctx.strokeStyle = '#7ab0ff'; ctx.lineWidth = 3; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.arc(player.x, player.y, 26, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.fillStyle = '#f0c34a'; ctx.font = '12px Georgia'; ctx.textAlign = 'center';
+  ctx.fillText(player.name, player.x, player.y - 30);
+  // Полоска HP над игроком
+  ctx.fillStyle = '#00000088'; ctx.fillRect(player.x-20, player.y-24, 40, 4);
+  ctx.fillStyle = '#5dd35d'; ctx.fillRect(player.x-20, player.y-24, 40*(player.hp/maxHp(player)), 4);
+}
+
+function drawEnemies(){
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (e.x < camX - 60 || e.x > camX + W() + 60) continue;
+    const flash = e.hitT > 0;
+    ctx.fillStyle = '#00000044'; ctx.beginPath(); ctx.ellipse(e.x, e.y+e.r*0.8, e.r, e.r*0.4, 0, 0, 7); ctx.fill();
+    drawCircle(e.x, e.y, e.r, flash ? '#fff' : e.color);
+    if (e.boss) { drawCircle(e.x-e.r*0.4, e.y-e.r*0.3, e.r*0.15, '#ffd84a'); drawCircle(e.x+e.r*0.4, e.y-e.r*0.3, e.r*0.15, '#ffd84a');
+      // шипы
+      for (let i = 0; i < 6; i++) { const a = i/6*Math.PI*2 + performance.now()/1000;
+        drawCircle(e.x + Math.cos(a)*e.r*1.2, e.y + Math.sin(a)*e.r*1.2, 4, '#b45aff'); } }
+    // HP-бар
+    const w = e.boss ? 80 : 34;
+    ctx.fillStyle = '#00000088'; ctx.fillRect(e.x-w/2, e.y-e.r-12, w, 5);
+    ctx.fillStyle = e.boss ? '#b45aff' : '#e04a3a'; ctx.fillRect(e.x-w/2, e.y-e.r-12, w*Math.max(0,e.hp/e.maxHp), 5);
+    if (e === target) { ctx.strokeStyle = '#e04a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r+6, 0, 7); ctx.stroke(); }
+    if (dist(e, player) < 160) { ctx.fillStyle = '#ccc'; ctx.font = '10px Georgia'; ctx.textAlign = 'center'; ctx.fillText(e.name, e.x, e.y - e.r - 16); }
+  }
+}
+
+function drawProjectiles(){
+  for (const p of projectiles) { drawCircle(p.x, p.y, 6, p.color); drawCircle(p.x, p.y, 3, '#fff'); }
+}
+function drawLoots(){
+  for (const l of loots) {
+    const bob = Math.sin(performance.now()/300 + l.x)*4;
+    ctx.font = '22px serif'; ctx.textAlign = 'center';
+    ctx.fillText(l.item.icon, l.x, l.y + bob);
+    ctx.fillStyle = RARITY_COLORS[l.item.rarity] + '';
+    ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(l.x, l.y, 16, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+function drawFloats(){
+  for (const f of floats) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t/1.2);
+    ctx.font = (f.big ? '20px' : '14px') + ' Georgia';
+    ctx.fillStyle = f.color; ctx.textAlign = 'center';
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+    ctx.strokeText(f.txt, f.x, f.y - f.t*30);
+    ctx.fillText(f.txt, f.x, f.y - f.t*30);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- Мини-карта ----------
+const mm = document.getElementById('minimap'), mctx = mm.getContext('2d');
+function drawMinimap(){
+  mctx.clearRect(0,0,150,150);
+  mctx.fillStyle = '#0d0b13'; mctx.fillRect(0,0,150,150);
+  const sx = 150/WORLD_W, view = 900;
+  const vx = camX + W()/2, vy = camY + H()/2;
+  const x0 = Math.max(0, vx - view), x1 = Math.min(WORLD_W, vx + view);
+  for (const z of ZONES) {
+    if (z.x1 < x0 || z.x0 > x1) continue;
+    const colors = {camp:'#3a5a3a', field:'#4a6a32', forest:'#25381e', swamp:'#3a4630', dungeon:'#332c3a'};
+    mctx.fillStyle = colors[z.type];
+    const rx0 = Math.max((z.x0 - x0)*sx*(WORLD_W/view)*view/ (WORLD_W/view) , 0);
+    // упрощённо: показываем полосы зон по пропорции
+    const zx0 = Math.max(0, (z.x0 - x0)/(x1-x0)*150), zx1 = Math.min(150, (z.x1 - x0)/(x1-x0)*150);
+    if (zx1 > zx0) mctx.fillRect(zx0, 0, zx1-zx0, 150);
+  }
+  if (player) {
+    mctx.fillStyle = '#f0c34a';
+    mctx.beginPath(); mctx.arc(150/2, 75, 4, 0, 7); mctx.fill();
+  }
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (Math.abs(e.x - vx) > view) continue;
+    mctx.fillStyle = e.boss ? '#b45aff' : '#e04a3a';
+    mctx.beginPath(); mctx.arc(75 + (e.x - vx)*75/view, 75 + (e.y - vy)*75/view, e.boss?5:2.5, 0, 7); mctx.fill();
+  }
+  mctx.fillStyle = '#5aa0ff'; // NPC
+  mctx.beginPath(); mctx.arc(75 + (elder.x - vx)*75/view, 75 + (elder.y - vy)*75/view, 3, 0, 7); mctx.fill();
+}
+
+// ---------- Игровой цикл ----------
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (t - lastT)/1000 || 0.016); lastT = t;
+  if (!player) return;
+
+  // Движение
+  let dx = 0, dy = 0;
+  if (keys['w'] || keys['ц']) dy -= 1; if (keys['s'] || keys['ы']) dy += 1;
+  if (keys['a'] || keys['ф']) dx -= 1; if (keys['d'] || keys['в']) dx += 1;
+  if (moveGoal) {
+    const d = Math.hypot(moveGoal.x - player.x, moveGoal.y - player.y);
+    if (d < 12) moveGoal = null;
+    else { dx = (moveGoal.x - player.x)/d; dy = (moveGoal.y - player.y)/d; }
+  }
+  if (dx || dy) {
+    const l = Math.hypot(dx,dy);
+    player.x += dx/l * player.cls.spd * 60 * dt;
+    player.y += dy/l * player.cls.spd * 60 * dt;
+    player.dir = Math.atan2(dy, dx); player.anim += dt;
+    moveGoal = null;
+  }
+  player.x = Math.max(30, Math.min(WORLD_W-30, player.x));
+  player.y = Math.max(40, Math.min(WORLD_H-40, player.y));
+
+  // Регенерация
+  if (!player.dead) {
+    player.hp = Math.min(maxHp(player), player.hp + maxHp(player)*0.01*dt);
+    player.mp = Math.min(maxMp(player), player.mp + maxMp(player)*0.05*dt);
+    player.atkCd = Math.max(0, player.atkCd - dt);
+    player.buffT = Math.max(0, player.buffT - dt);
+    player.shieldT = Math.max(0, player.shieldT - dt);
+  }
+  for (const ab of player.cls.abilities) ab.cdLeft = Math.max(0, (ab.cdLeft||0) - dt);
+
+  // Враги
+  const now = performance.now()/1000;
+  for (const e of enemies) {
+    if (e.dead) { if (e.respawnAt && now > e.respawnAt && !e.boss) { e.dead = false; e.hp = e.maxHp; e.respawnAt = 0; } continue; }
+    e.hitT = Math.max(0, e.hitT - dt); e.atkT = Math.max(0, e.atkT - dt);
+    const d = dist(e, player);
+    if (!player.dead && d < e.aggro) {
+      // Преследование
+      if (d > e.r + 18) { e.x += (player.x-e.x)/d * e.spd*60*dt; e.y += (player.y-e.y)/d * e.spd*60*dt; }
+      if (d < e.r + 30 && e.atkT <= 0) {
+        e.atkT = e.atkCd;
+        let dmg = e.dmg + rand(-2,2);
+        if (player.shieldT > 0) { player.shieldAbs -= dmg; if (player.shieldAbs <= 0) player.shieldT = 0; chat('Панцирь поглотил удар.', 'sys'); }
+        else player.hp -= dmg;
+        floatText(player.x + rand(-8,8), player.y - 30, '-' + Math.round(dmg), '#e04a3a');
+        if (player.hp <= 0) die();
+      }
+    } else {
+      // Блуждание
+      e.wanderT -= dt;
+      if (e.wanderT <= 0) { e.wanderT = rand(1.5,4); e.wx = e.x + rand(-100,100); e.wy = e.y + rand(-100,100); }
+      const wd = Math.hypot(e.wx-e.x, e.wy-e.y);
+      if (wd > 5 && e.x > 60 && e.x < WORLD_W-60) { e.x += (e.wx-e.x)/wd * e.spd*30*dt; e.y += (e.wy-e.y)/wd * e.spd*30*dt; }
+    }
+  }
+  // Снаряды
+  for (const p of projectiles) {
+    const d = dist(p, p.tx);
+    if (p.tx.dead) { p.done = true; continue; }
+    if (d < 14) { dealDamage(p.tx, p.dmg, p.name); p.done = true; continue; }
+    p.x += (p.tx.x-p.x)/d * p.spd*60*dt; p.y += (p.tx.y-p.y)/d * p.spd*60*dt;
+    if (dist(p, player) > 900) p.done = true;
+  }
+  projectiles = projectiles.filter(p => !p.done);
+  for (const f of floats) f.t += dt;
+  floats = floats.filter(f => f.t < 1.2);
+  for (const l of loots) l.t += dt;
+  loots = loots.filter(l => l.t < 60);
+
+  // Камера
+  camX += (player.x - W()/2 - camX) * Math.min(1, dt*5);
+  camY += (player.y - H()/2 - camY) * Math.min(1, dt*5);
+  camX = Math.max(0, Math.min(WORLD_W - W(), camX));
+  camY = Math.max(0, Math.min(Math.max(0,WORLD_H - H()), camY));
+
+  drawWorld(); drawMinimap(); updateHUD(); updateHotbar();
+  // Автоатака при зажатой ЛКМ по врагу не требуется, но можно
+}
+requestAnimationFrame(loop);
+
+// ПКМ — удержание для движения уже есть через moveGoal; добавим удержание WASD-подобной атаки
+setInterval(() => {
+  if (player && !player.dead && target && !target.dead && keys[' ']) autoAttack();
+}, 250);
+
+// ---------- Старт ----------
+let selClass = 0;
+document.querySelectorAll('.classCard').forEach(c => c.onclick = () => {
+  document.querySelectorAll('.classCard').forEach(x => x.classList.remove('sel'));
+  c.classList.add('sel'); selClass = +c.dataset.i;
+});
+document.getElementById('nameInput').addEventListener('input', e => {
+  document.getElementById('startBtn').disabled = e.target.value.trim().length < 2;
+});
+document.getElementById('startBtn').onclick = () => {
+  const name = document.getElementById('nameInput').value.trim() || 'Герой';
+  if (loadGame()) {
+    document.getElementById('login').style.display = 'none';
+    populate(); buildHotbar(); renderInventory(); renderQuests();
+    chat(`С возвращением, ${player.name}! Прогресс загружен.`, 'say');
+  } else {
+    player = newPlayer(name, selClass);
+    player.statPoints = 0;
+    document.getElementById('login').style.display = 'none';
+    populate(); buildHotbar();
+    chat(`Добро пожаловать в Долину Осколков, ${name}!`, 'say');
+    chat('WASD — движение · ЛКМ по врагу — цель и атака · 1-3 — умения · I — инвентарь · J — задания · Пробел — атака', 'sys');
+    chat('Поговори со Старейшиной (синяя метка на мини-карте), чтобы взять первое задание.', 'warn');
+  }
+};
+</script>
 </body>
 </html>
