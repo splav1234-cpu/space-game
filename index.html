@@ -94,9 +94,10 @@
   }
   #chat .sys { color:#7ab07a; } #chat .warn { color:#e08a5a; } #chat .loot { color:#9a8aff; } #chat .say { color:#f0c34a; }
 
-  /* Мини-карта */
+  /* Мини-карта — круглый радар */
   #minimapWrap { position:absolute; right:12px; top:12px; text-align:center; }
-  #minimap { border:2px solid #6b5a2e; border-radius:4px; background:#0d0b13; }
+  #minimap { border-radius:50%; border:3px solid #6b5a2e; box-shadow:0 0 12px rgba(0,0,0,.7), inset 0 0 10px rgba(0,0,0,.8);
+    background:#0d0b13; display:block; }
   #zoneName { color:#e8dcb8; font-size:13px; margin-top:4px; text-shadow:0 1px 3px #000; letter-spacing:1px; }
 
   /* Кнопки меню */
@@ -157,7 +158,7 @@
   body.touch .bar .txt { font-size:10px; line-height:15px; }
   body.touch #xpBar { width:170px; }
   body.touch #playerFrame .nm { font-size:12px; }
-  body.touch #minimap { width:100px; height:100px; }
+  body.touch #minimap { width:104px; height:104px; }
   body.touch #zoneName { font-size:11px; }
   body.touch #hotbar { left:auto; right:8px; bottom:120px; transform:none; flex-direction:column; gap:10px; }
   body.touch .slot { width:58px; height:58px; font-size:27px; }
@@ -404,6 +405,7 @@ function spawnEnemy(type, x, y){
     maxHp: Math.round(t.hp * lvBonus), hp: Math.round(t.hp * lvBonus),
     dmg: Math.round(t.dmg * lvBonus), xp: t.xp, gold: t.gold,
     atkT: 0, wanderT: rand(1,3), wx: x, wy: y, hitT: 0, dead:false, respawnAt: 0,
+    anim: rand(0,6), dir: rand(0, Math.PI*2),
   };
   enemies.push(e); return e;
 }
@@ -528,7 +530,7 @@ function useAbility(i){
     }
   }
   player.mp -= ab.mp; ab.cdLeft = ab.cd;
-  player.castT = 0.4; // анимация применения умения
+  player.castT = 0.4;
   if (ab.type === 'melee') dealDamage(target, Math.round(atkOf(player) * ab.mult), ab.name);
   if (ab.type === 'proj') projectiles.push({x:player.x, y:player.y, tx:target, spd:ab.spd, dmg:Math.round(atkOf(player)*ab.mult), color:player.cls.color, name:ab.name, from:'player'});
   if (ab.type === 'aoe') {
@@ -848,14 +850,12 @@ setInterval(saveGame, 30000);
 // ============================================================
 //  МОДЕЛИ ГЕРОЕВ (векторная отрисовка на canvas)
 // ============================================================
-
-// Общая функция: рисует героя любого класса. x, y — точка «ног» персонажа.
 function drawHero(g, x, y, p, scale=1){
-  const bob = Math.sin(p.anim*10)*2;          // покачивание при ходьбе
-  const legSwing = Math.sin(p.anim*10)*4;     // махи ног
-  const side = Math.cos(p.dir) >= 0 ? 1 : -1; // поворот влево/вправо
-  const swing = p.atkCd > 0 ? Math.sin((1 - p.atkCd/0.9) * Math.PI) : 0; // фаза замаха
-  const cast = p.castT > 0 ? p.castT/0.4 : 0; // фаза каста умения
+  const bob = Math.sin(p.anim*10)*2;
+  const legSwing = Math.sin(p.anim*10)*4;
+  const side = Math.cos(p.dir) >= 0 ? 1 : -1;
+  const swing = p.atkCd > 0 ? Math.sin((1 - p.atkCd/0.9) * Math.PI) : 0;
+  const cast = p.castT > 0 ? p.castT/0.4 : 0;
 
   g.save();
   g.translate(x, y);
@@ -863,7 +863,6 @@ function drawHero(g, x, y, p, scale=1){
   if (p.dead) g.rotate(Math.PI/2);
 
   const cls = p.cls.name;
-
   if (cls === 'Воин') drawOrc(g, bob, legSwing, swing, p);
   else if (cls === 'Маг') drawElf(g, bob, legSwing, swing, cast, p);
   else drawHumanArcher(g, bob, legSwing, swing, p);
@@ -873,39 +872,31 @@ function drawHero(g, x, y, p, scale=1){
 
 // ---------- ОРК-ВАРВАР ----------
 function drawOrc(g, bob, leg, swing, p){
-  const skin = '#5a8a3a', skinD = '#3f6628', skinL = '#7aa855';
-  // Ноги
+  const skin = '#5a8a3a', skinD = '#3f6628';
   g.fillStyle = '#4a3626';
   g.fillRect(-10, -8 + Math.max(0,leg)*0.6, 7, 10 - Math.max(0,leg)*0.6);
   g.fillRect(3, -8 + Math.max(0,-leg)*0.6, 7, 10 - Math.max(0,-leg)*0.6);
-  g.fillStyle = '#2a2018'; // ступни
+  g.fillStyle = '#2a2018';
   g.fillRect(-11, 0, 9, 3); g.fillRect(2, 0, 9, 3);
-  // Массивный торс
   g.fillStyle = skin;
   g.beginPath(); g.ellipse(0, -18 + bob*0.5, 15, 13, 0, 0, 7); g.fill();
-  // Мышечный рельеф
   g.fillStyle = skinD;
   g.beginPath(); g.ellipse(0, -14 + bob*0.5, 8, 5, 0, 0, 7); g.fill();
-  // Пояс с черепом
   g.fillStyle = '#3a2c1a'; g.fillRect(-13, -10 + bob*0.5, 26, 5);
   g.fillStyle = '#e8dcb8'; g.fillRect(-2, -9.5 + bob*0.5, 4, 4);
-  // Наплечники-шипы
   g.fillStyle = '#5a4630';
   g.beginPath(); g.ellipse(-13, -27 + bob, 6, 5, -0.3, 0, 7); g.fill();
   g.beginPath(); g.ellipse(13, -27 + bob, 6, 5, 0.3, 0, 7); g.fill();
   g.fillStyle = '#c9c0a8';
   g.beginPath(); g.moveTo(-15,-30+bob); g.lineTo(-12,-36+bob); g.lineTo(-9,-30+bob); g.fill();
   g.beginPath(); g.moveTo(9,-30+bob); g.lineTo(12,-36+bob); g.lineTo(15,-30+bob); g.fill();
-  // Руки
   g.fillStyle = skin;
   g.beginPath(); g.arc(-16, -20 + bob, 5, 0, 7); g.fill();
-  // Левая рука держит топор — качается при ударе
   const armAng = -0.6 + swing*2.2;
   g.save();
   g.translate(15, -22 + bob);
   g.rotate(armAng);
   g.beginPath(); g.arc(0, 6, 5, 0, 7); g.fill();
-  // Топор: рукоять + лезвие
   g.strokeStyle = '#6a4a28'; g.lineWidth = 3.5;
   g.beginPath(); g.moveTo(0, 4); g.lineTo(2, -20); g.stroke();
   g.fillStyle = '#9aa4b0';
@@ -913,27 +904,22 @@ function drawOrc(g, bob, leg, swing, p){
   g.fillStyle = '#d8dee6';
   g.beginPath(); g.moveTo(4,-18); g.quadraticCurveTo(13,-21,12,-12); g.lineTo(7,-14); g.fill();
   g.restore();
-  // Голова орка: крупная челюсть, клыки
   g.fillStyle = skin;
   g.beginPath(); g.ellipse(2, -36 + bob, 10, 9, 0, 0, 7); g.fill();
   g.fillStyle = skinD;
-  g.beginPath(); g.ellipse(3, -32 + bob, 8, 5, 0, 0, 7); g.fill(); // челюсть
-  // Клыки торчат вверх
+  g.beginPath(); g.ellipse(3, -32 + bob, 8, 5, 0, 0, 7); g.fill();
   g.fillStyle = '#f0ead8';
   g.beginPath(); g.moveTo(-2,-32+bob); g.lineTo(-3.5,-27+bob); g.lineTo(-0.5,-31.5+bob); g.fill();
   g.beginPath(); g.moveTo(8,-32+bob); g.lineTo(9.5,-27+bob); g.lineTo(6.5,-31.5+bob); g.fill();
-  // Глаза — жёлтые, злые
   g.fillStyle = '#ffd84a';
   g.beginPath(); g.arc(-1, -38 + bob, 1.8, 0, 7); g.fill();
   g.beginPath(); g.arc(6, -38 + bob, 1.8, 0, 7); g.fill();
   g.fillStyle = '#000';
-  g.fillRect(-2.5,-39.5+bob,3,1.4); g.fillRect(4.5,-39.5+bob,3,1.4); // насупленные брови
-  // Красный ирокез
+  g.fillRect(-2.5,-39.5+bob,3,1.4); g.fillRect(4.5,-39.5+bob,3,1.4);
   g.fillStyle = '#a02a1a';
   g.beginPath(); g.moveTo(-4,-44+bob); g.quadraticCurveTo(2,-50+bob,8,-44+bob);
   g.quadraticCurveTo(4,-46+bob,-4,-42+bob); g.fill();
   g.beginPath(); g.moveTo(-5,-43+bob); g.lineTo(-8,-38+bob); g.lineTo(-3,-40+bob); g.fill();
-  // Шрам через глаз
   g.strokeStyle = skinD; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(-3,-42+bob); g.lineTo(1,-36+bob); g.stroke();
 }
@@ -941,11 +927,9 @@ function drawOrc(g, bob, leg, swing, p){
 // ---------- ЭЛЬФИЙКА-ВОЛШЕБНИЦА ----------
 function drawElf(g, bob, leg, swing, cast, p){
   const skin = '#f0d8c0', hair = '#e8e8f0';
-  // Ноги (видны под платьем чуть-чуть)
   g.fillStyle = '#4a3a5a';
   g.fillRect(-6, -7 + Math.max(0,leg)*0.4, 5, 8);
   g.fillRect(1, -7 + Math.max(0,-leg)*0.4, 5, 8);
-  // Длинное платье-колокол
   g.fillStyle = '#5a3a8a';
   g.beginPath();
   g.moveTo(-4, -28 + bob);
@@ -953,53 +937,39 @@ function drawElf(g, bob, leg, swing, cast, p){
   g.lineTo(11, 1);
   g.quadraticCurveTo(13, -8, 4, -28 + bob);
   g.fill();
-  // Светлая кайма подола
   g.fillStyle = '#9a7ad0';
   g.fillRect(-11, -2, 22, 3);
-  // Корсет
   g.fillStyle = '#3d2660';
   g.beginPath(); g.ellipse(0, -24 + bob, 8, 7, 0, 0, 7); g.fill();
-  // Рукава-волны
   g.fillStyle = '#6a4aa0';
   g.beginPath(); g.ellipse(-9, -22 + bob, 4.5, 6, 0.4, 0, 7); g.fill();
   g.beginPath(); g.ellipse(9, -22 + bob, 4.5, 6, -0.4, 0, 7); g.fill();
-  // Длинные серебряные волосы (за головой)
   g.fillStyle = hair;
   g.beginPath(); g.ellipse(-6, -30 + bob, 6, 12, 0.15, 0, 7); g.fill();
   g.beginPath(); g.ellipse(8, -30 + bob, 6, 12, -0.15, 0, 7); g.fill();
-  // Голова
   g.fillStyle = skin;
   g.beginPath(); g.arc(1, -38 + bob, 7.5, 0, 7); g.fill();
-  // Остроконечные эльфийские уши
-  g.fillStyle = skin;
   g.beginPath(); g.moveTo(-5,-39+bob); g.lineTo(-13,-43+bob); g.lineTo(-5,-35+bob); g.fill();
   g.beginPath(); g.moveTo(7,-39+bob); g.lineTo(15,-43+bob); g.lineTo(7,-35+bob); g.fill();
   g.fillStyle = '#d8b8a0';
   g.beginPath(); g.moveTo(-6,-39.5+bob); g.lineTo(-11,-42+bob); g.lineTo(-6,-36.5+bob); g.fill();
-  // Чёлка
   g.fillStyle = hair;
   g.beginPath(); g.moveTo(-6,-42+bob); g.quadraticCurveTo(1,-49+bob,8,-42+bob);
   g.quadraticCurveTo(3,-45+bob,-6,-40+bob); g.fill();
-  // Глаза — большие, фиолетовые
   g.fillStyle = '#b45aff';
   g.beginPath(); g.arc(-1.5, -38 + bob, 1.6, 0, 7); g.fill();
   g.beginPath(); g.arc(4.5, -38 + bob, 1.6, 0, 7); g.fill();
-  // Корона-диадема с самоцветом
   g.strokeStyle = '#c9a54a'; g.lineWidth = 1.5;
   g.beginPath(); g.arc(1, -42.5 + bob, 6.5, Math.PI*1.15, Math.PI*1.85); g.stroke();
   g.fillStyle = '#7ab0ff';
   g.beginPath(); g.arc(1, -47 + bob, 2, 0, 7); g.fill();
-  // Посох в правой руке — поднимается при касте
   g.save();
   g.translate(10, -20 + bob);
   g.rotate(-0.3 - cast*0.7 + swing*0.5);
-  // Рука
   g.fillStyle = skin;
   g.beginPath(); g.arc(0, 5, 3.5, 0, 7); g.fill();
-  // Древко
   g.strokeStyle = '#6a4a28'; g.lineWidth = 3;
   g.beginPath(); g.moveTo(0, 8); g.lineTo(0, -22); g.stroke();
-  // Кристалл на посохе — пульсирует, ярче при касте
   const glow = 3 + Math.sin(performance.now()/200)*1 + cast*2.5;
   g.fillStyle = '#7ab0ff';
   g.beginPath(); g.moveTo(0,-30); g.lineTo(4,-23); g.lineTo(0,-16); g.lineTo(-4,-23); g.fill();
@@ -1008,7 +978,6 @@ function drawElf(g, bob, leg, swing, cast, p){
   g.beginPath(); g.arc(0, -23, glow, 0, 7); g.fill();
   g.globalAlpha = 1;
   g.restore();
-  // Левая рука с жестом (при касте — вперёд)
   g.fillStyle = skin;
   g.beginPath(); g.arc(-10 + cast*4, -18 + bob - cast*3, 3.5, 0, 7); g.fill();
 }
@@ -1016,28 +985,22 @@ function drawElf(g, bob, leg, swing, cast, p){
 // ---------- ЧЕЛОВЕК-ЛУЧНИК ----------
 function drawHumanArcher(g, bob, leg, swing, p){
   const skin = '#e8c8a0';
-  // Ноги в сапогах
   g.fillStyle = '#4a3a2a';
   g.fillRect(-7, -8 + Math.max(0,leg)*0.6, 6, 9 - Math.max(0,leg)*0.6);
   g.fillRect(1, -8 + Math.max(0,-leg)*0.6, 6, 9 - Math.max(0,-leg)*0.6);
   g.fillStyle = '#2a2018';
   g.fillRect(-8, 0, 8, 3); g.fillRect(0, 0, 8, 3);
-  // Подтянутый торс в кожаной куртке
   g.fillStyle = '#7a5a34';
   g.beginPath(); g.ellipse(0, -18 + bob*0.5, 11, 11, 0, 0, 7); g.fill();
   g.fillStyle = '#5c4226';
   g.beginPath(); g.ellipse(0, -14 + bob*0.5, 10, 6, 0, 0, 7); g.fill();
-  // Ремень крест-накрест
   g.strokeStyle = '#3a2a18'; g.lineWidth = 2.5;
   g.beginPath(); g.moveTo(-8,-25+bob); g.lineTo(7,-11+bob); g.stroke();
-  // Плечо с татуировкой
   g.fillStyle = skin;
   g.beginPath(); g.arc(-11, -20 + bob, 4.5, 0, 7); g.fill();
-  // Колчан за спиной
   g.fillStyle = '#5a3a20';
   g.save(); g.translate(-8, -24 + bob); g.rotate(0.5);
   g.fillRect(-3, -10, 6, 14);
-  // Стрелы торчат
   g.strokeStyle = '#8a6a3a'; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(-1.5,-10); g.lineTo(-3,-17); g.stroke();
   g.beginPath(); g.moveTo(1.5,-10); g.lineTo(2,-17); g.stroke();
@@ -1045,30 +1008,25 @@ function drawHumanArcher(g, bob, leg, swing, p){
   g.beginPath(); g.moveTo(-4.5,-18); g.lineTo(-1.5,-17); g.lineTo(-3,-14); g.fill();
   g.beginPath(); g.moveTo(0.5,-18); g.lineTo(3.5,-17); g.lineTo(2,-14); g.fill();
   g.restore();
-  // Голова
   g.fillStyle = skin;
   g.beginPath(); g.arc(1, -34 + bob, 7, 0, 7); g.fill();
-  // Тёмные волосы, выбивающиеся из-под капюшона
   g.fillStyle = '#4a3020';
   g.beginPath(); g.arc(1, -36 + bob, 7.2, Math.PI*0.95, Math.PI*2.05); g.fill();
-  // Глаза
   g.fillStyle = '#3a6a2a';
   g.beginPath(); g.arc(-1.5, -34 + bob, 1.4, 0, 7); g.fill();
   g.beginPath(); g.arc(4.5, -34 + bob, 1.4, 0, 7); g.fill();
-  // Шрам на щеке
   g.strokeStyle = '#a8886a'; g.lineWidth = 1;
   g.beginPath(); g.moveTo(4,-32+bob); g.lineTo(6,-29+bob); g.stroke();
-  // Лук в вытянутой руке — натягивается при выстреле
   g.save();
   g.translate(12, -19 + bob);
   g.fillStyle = skin;
-  g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill(); // рука
-  const pull = swing * 6; // натяжение тетивы
+  g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill();
+  const pull = swing * 6;
   g.strokeStyle = '#8a6a3a'; g.lineWidth = 3;
-  g.beginPath(); g.arc(2, 0, 12, -Math.PI/2, Math.PI/2); g.stroke(); // дуга лука
+  g.beginPath(); g.arc(2, 0, 12, -Math.PI/2, Math.PI/2); g.stroke();
   g.strokeStyle = '#d8d0c0'; g.lineWidth = 1;
-  g.beginPath(); g.moveTo(2,-12); g.lineTo(-pull,0); g.lineTo(2,12); g.stroke(); // тетива
-  if (pull > 1) { // стрела на тетиве
+  g.beginPath(); g.moveTo(2,-12); g.lineTo(-pull,0); g.lineTo(2,12); g.stroke();
+  if (pull > 1) {
     g.strokeStyle = '#6a4a28'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(-pull-8,0); g.lineTo(10,0); g.stroke();
     g.fillStyle = '#c9c0a8';
@@ -1077,25 +1035,276 @@ function drawHumanArcher(g, bob, leg, swing, p){
   g.restore();
 }
 
-// ---------- Отрисовка игрока (тень, аура, имя) ----------
+// ============================================================
+//  МОДЕЛИ ВРАГОВ
+// ============================================================
+function drawEnemies(){
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (e.x < camX - 80 || e.x > camX + W() + 80) continue;
+    // тень
+    ctx.fillStyle = '#00000044';
+    ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r*0.8, e.r, e.r*0.35, 0, 0, 7); ctx.fill();
+
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    if (e.type === 'slime')      drawSlime(ctx, e);
+    else if (e.type === 'wolf')  drawWolf(ctx, e);
+    else if (e.type === 'skeleton') drawSkeleton(ctx, e);
+    else if (e.type === 'bandit')   drawBandit(ctx, e);
+    else drawBossDemon(ctx, e);
+    // белая вспышка при уроне
+    if (e.hitT > 0) {
+      ctx.globalAlpha = e.hitT*4;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(0, -e.r*0.6, e.r*0.95, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+
+    // Полоска HP
+    const w = e.boss ? 80 : 34;
+    ctx.fillStyle = '#00000088'; ctx.fillRect(e.x-w/2, e.y-e.r-16, w, 5);
+    ctx.fillStyle = e.boss ? '#b45aff' : '#e04a3a';
+    ctx.fillRect(e.x-w/2, e.y-e.r-16, w*Math.max(0,e.hp/e.maxHp), 5);
+    if (e === target) { ctx.strokeStyle = '#e04a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y-e.r*0.5, e.r+8, 0, 7); ctx.stroke(); }
+    if (dist(e, player) < 160) {
+      ctx.fillStyle = '#ccc'; ctx.font = '10px Georgia'; ctx.textAlign = 'center';
+      ctx.fillText(e.name, e.x, e.y - e.r - 20);
+    }
+  }
+}
+
+// СЛИЗЕНЬ — желе с блеском и глазами
+function drawSlime(g, e){
+  const wob = Math.sin(e.anim*7);
+  const h = e.r*0.9 + wob*2;
+  const grd = g.createRadialGradient(-3, -h*0.8, 2, 0, -h*0.6, e.r*1.3);
+  grd.addColorStop(0, '#8ae88a'); grd.addColorStop(1, '#3a9a3a');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.ellipse(0, -h*0.55, e.r*1.05 + wob, h*0.7, 0, 0, 7);
+  g.fill();
+  // блик
+  g.fillStyle = '#c8ffc8';
+  g.globalAlpha = .5;
+  g.beginPath(); g.ellipse(-e.r*0.35, -h*0.85, e.r*0.3, e.r*0.18, -0.4, 0, 7); g.fill();
+  g.globalAlpha = 1;
+  // глаза и рот
+  g.fillStyle = '#1a3a1a';
+  g.beginPath(); g.arc(-4, -h*0.65, 2, 0, 7); g.fill();
+  g.beginPath(); g.arc(4, -h*0.65, 2, 0, 7); g.fill();
+  g.beginPath(); g.arc(0, -h*0.42, 2.4, 0.15, Math.PI-0.15); g.lineWidth = 1.5;
+  g.strokeStyle = '#1a3a1a'; g.stroke();
+}
+
+// ВОЛК — на четырёх лапах, бежит, виляет хвостом
+function drawWolf(g, e){
+  const step = Math.sin(e.anim*14);
+  const side = Math.cos(e.dir) >= 0 ? 1 : -1;
+  g.scale(side, 1);
+  const fur = '#8a7a68', furD = '#6a5c4c';
+  // лапы (4 шт., махи)
+  g.strokeStyle = furD; g.lineWidth = 3.5; g.lineCap = 'round';
+  const legs = [[-11, step*3], [-7, -step*3], [9, -step*3], [13, step*3]];
+  for (const [lx, off] of legs) {
+    g.beginPath(); g.moveTo(lx, -8); g.lineTo(lx + off, 2); g.stroke();
+  }
+  // хвост
+  g.strokeStyle = fur; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(-13, -14);
+  g.quadraticCurveTo(-22, -16 + step*3, -25, -10 + step*4);
+  g.stroke();
+  // тело
+  g.fillStyle = fur;
+  g.beginPath(); g.ellipse(0, -12, 15, 7.5, -0.1, 0, 7); g.fill();
+  // шея и голова
+  g.beginPath(); g.ellipse(13, -17, 7, 5.5, 0.35, 0, 7); g.fill();
+  g.fillStyle = fur;
+  g.beginPath(); g.arc(19, -19, 5.5, 0, 7); g.fill();
+  // морда
+  g.fillStyle = furD;
+  g.beginPath(); g.ellipse(24, -18, 4, 2.6, 0.1, 0, 7); g.fill();
+  g.fillStyle = '#222'; g.beginPath(); g.arc(27, -18.5, 1.2, 0, 7); g.fill();
+  // уши
+  g.fillStyle = fur;
+  g.beginPath(); g.moveTo(16,-24); g.lineTo(14,-30); g.lineTo(19,-25); g.fill();
+  g.beginPath(); g.moveTo(21,-24); g.lineTo(20,-30); g.lineTo(25,-24); g.fill();
+  // глаз — горит при агро
+  g.fillStyle = e.aggroed ? '#ff5a3a' : '#ffb84a';
+  g.beginPath(); g.arc(19.5, -20, 1.3, 0, 7); g.fill();
+  // клык
+  g.fillStyle = '#f0ead8';
+  g.beginPath(); g.moveTo(25,-16.5); g.lineTo(26,-13.5); g.lineTo(23.5,-16); g.fill();
+}
+
+// СКЕЛЕТ — череп, рёбра, костяной клинок
+function drawSkeleton(g, e){
+  const bone = '#d8d0c0', boneD = '#a8a090';
+  const step = Math.sin(e.anim*9);
+  const swing = e.atkT > e.atkCd - 0.35 ? Math.sin((1-(e.atkT/(e.atkCd||1)))*Math.PI) : 0;
+  const side = Math.cos(e.dir) >= 0 ? 1 : -1;
+  g.scale(side, 1);
+  g.strokeStyle = bone; g.lineWidth = 3; g.lineCap = 'round';
+  // ноги — тазобедренные кости
+  g.beginPath(); g.moveTo(-3, -10); g.lineTo(-4 + step*2, 1); g.stroke();
+  g.beginPath(); g.moveTo(3, -10); g.lineTo(4 - step*2, 1); g.stroke();
+  // таз
+  g.fillStyle = bone;
+  g.beginPath(); g.ellipse(0, -12, 6, 3.5, 0, 0, 7); g.fill();
+  // позвоночник
+  g.beginPath(); g.moveTo(0, -12); g.lineTo(0, -26); g.stroke();
+  // рёбра — три дуги
+  g.lineWidth = 2.2;
+  for (let i = 0; i < 3; i++) {
+    const ry = -16 - i*4;
+    g.beginPath(); g.arc(0, ry, 5.5 - i*0.6, Math.PI*0.15, Math.PI*0.85, false); g.stroke();
+    g.beginPath(); g.arc(0, ry, 5.5 - i*0.6, Math.PI*1.15, Math.PI*1.85, false); g.stroke();
+  }
+  // левая рука
+  g.lineWidth = 2.6;
+  g.beginPath(); g.moveTo(-4,-25); g.lineTo(-9,-18+step); g.stroke();
+  // правая рука с костяным клинком, замах при атаке
+  g.save();
+  g.translate(4, -25);
+  g.rotate(-0.4 - swing*1.8);
+  g.beginPath(); g.moveTo(0,0); g.lineTo(5,7); g.stroke();
+  g.fillStyle = bone;
+  g.beginPath(); g.moveTo(5,7); g.lineTo(14,14); g.lineTo(11,16); g.lineTo(3,9); g.fill();
+  g.restore();
+  // череп
+  g.fillStyle = bone;
+  g.beginPath(); g.arc(0, -32, 6.5, 0, 7); g.fill();
+  g.fillStyle = boneD; // челюсть
+  g.fillRect(-4, -28.5, 8, 3);
+  g.fillStyle = '#111'; // глазницы
+  g.beginPath(); g.arc(-2.4, -33, 1.7, 0, 7); g.fill();
+  g.beginPath(); g.arc(2.4, -33, 1.7, 0, 7); g.fill();
+  // тусклое свечение в глазницах
+  g.fillStyle = '#7ab0ff';
+  g.globalAlpha = 0.5 + Math.sin(performance.now()/300)*0.2;
+  g.beginPath(); g.arc(-2.4, -33, 0.8, 0, 7); g.fill();
+  g.beginPath(); g.arc(2.4, -33, 0.8, 0, 7); g.fill();
+  g.globalAlpha = 1;
+  // трещина на черепе
+  g.strokeStyle = boneD; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(2,-37); g.lineTo(3,-34); g.lineTo(2,-32); g.stroke();
+}
+
+// РАЗБОЙНИК — капюшон, тёмная рожа, кинжал
+function drawBandit(g, e){
+  const cloak = '#5a2a20', cloakD = '#3d1c15';
+  const step = Math.sin(e.anim*10);
+  const swing = e.atkT > e.atkCd - 0.35 ? Math.sin((1-(e.atkT/(e.atkCd||1)))*Math.PI) : 0;
+  const side = Math.cos(e.dir) >= 0 ? 1 : -1;
+  g.scale(side, 1);
+  // ноги
+  g.fillStyle = '#3a2c20';
+  g.fillRect(-6, -8 + Math.max(0,step)*0.6, 5, 9);
+  g.fillRect(1, -8 + Math.max(0,-step)*0.6, 5, 9);
+  // торс в рваном плаще
+  g.fillStyle = cloak;
+  g.beginPath(); g.moveTo(-9, -10);
+  g.quadraticCurveTo(-11, -24, 0, -26);
+  g.quadraticCurveTo(11, -24, 9, -10);
+  g.lineTo(6, -6); g.lineTo(2, -10); g.lineTo(-2, -6); g.lineTo(-6, -10);
+  g.fill();
+  // пояс с пряжкой
+  g.fillStyle = cloakD; g.fillRect(-9, -12, 18, 3);
+  g.fillStyle = '#c9a54a'; g.fillRect(-1.5, -12.5, 3, 4);
+  // капюшон
+  g.fillStyle = cloakD;
+  g.beginPath(); g.moveTo(-8,-27); g.quadraticCurveTo(0,-40,8,-27); g.fill();
+  // лицо в тени капюшона
+  g.fillStyle = '#1a1210';
+  g.beginPath(); g.ellipse(1, -29, 5.5, 5, 0, 0, 7); g.fill();
+  // злые глаза
+  g.fillStyle = '#ff8a3a';
+  g.beginPath(); g.arc(-1, -29.5, 1.3, 0, 7); g.fill();
+  g.beginPath(); g.arc(3.5, -29.5, 1.3, 0, 7); g.fill();
+  // кинжал в правой руке
+  g.save();
+  g.translate(8, -20);
+  g.rotate(-0.5 - swing*2.2);
+  g.fillStyle = '#e8c8a0';
+  g.beginPath(); g.arc(0, 3, 3, 0, 7); g.fill();
+  g.strokeStyle = '#6a4a28'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(0,1); g.lineTo(0,-4); g.stroke();
+  g.fillStyle = '#c0cad4';
+  g.beginPath(); g.moveTo(-2,-4); g.lineTo(0,-14); g.lineTo(2,-4); g.fill();
+  g.restore();
+}
+
+// БОСС — рогатый демон с аурой и парящими осколками
+function drawBossDemon(g, e){
+  const body = '#5a2a7a', bodyD = '#3d1c55';
+  const breathe = Math.sin(performance.now()/400)*2;
+  // парящие осколки вокруг
+  for (let i = 0; i < 6; i++) {
+    const a = i/6*Math.PI*2 + performance.now()/1000;
+    g.fillStyle = '#b45aff';
+    g.save();
+    g.translate(Math.cos(a)*e.r*1.25, Math.sin(a)*e.r*1.05 - e.r*0.4);
+    g.rotate(a);
+    g.fillRect(-2.5, -5, 5, 10);
+    g.restore();
+  }
+  // тело
+  const grd = g.createRadialGradient(0, -e.r*0.8, 4, 0, -e.r*0.6, e.r*1.3);
+  grd.addColorStop(0, '#7a4aaa'); grd.addColorStop(1, bodyD);
+  g.fillStyle = grd;
+  g.beginPath(); g.ellipse(0, -e.r*0.55 + breathe*0.4, e.r*0.95, e.r*0.85, 0, 0, 7); g.fill();
+  // плечи-наросты
+  g.fillStyle = bodyD;
+  g.beginPath(); g.ellipse(-e.r*0.75, -e.r*0.9, e.r*0.32, e.r*0.28, -0.4, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(e.r*0.75, -e.r*0.9, e.r*0.32, e.r*0.28, 0.4, 0, 7); g.fill();
+  // рога (два, изогнутые вверх)
+  g.strokeStyle = '#c9c0a8'; g.lineWidth = 4.5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-e.r*0.45, -e.r*1.2); g.quadraticCurveTo(-e.r*0.85, -e.r*1.6, -e.r*0.6, -e.r*1.85); g.stroke();
+  g.beginPath(); g.moveTo(e.r*0.45, -e.r*1.2); g.quadraticCurveTo(e.r*0.85, -e.r*1.6, e.r*0.6, -e.r*1.85); g.stroke();
+  // голова
+  g.fillStyle = body;
+  g.beginPath(); g.ellipse(0, -e.r*1.05 + breathe*0.4, e.r*0.5, e.r*0.42, 0, 0, 7); g.fill();
+  // пылающие глаза
+  const glow = 0.6 + Math.sin(performance.now()/200)*0.3;
+  g.fillStyle = '#ffd84a';
+  g.globalAlpha = glow;
+  g.beginPath(); g.arc(-e.r*0.2, -e.r*1.1, 3, 0, 7); g.fill();
+  g.beginPath(); g.arc(e.r*0.2, -e.r*1.1, 3, 0, 7); g.fill();
+  g.globalAlpha = 1;
+  // пасть с клыками
+  g.fillStyle = '#1a0a22';
+  g.beginPath(); g.ellipse(0, -e.r*0.9, e.r*0.3, e.r*0.14, 0, 0, 7); g.fill();
+  g.fillStyle = '#f0ead8';
+  g.beginPath(); g.moveTo(-e.r*0.22,-e.r*0.95); g.lineTo(-e.r*0.14,-e.r*0.82); g.lineTo(-e.r*0.06,-e.r*0.95); g.fill();
+  g.beginPath(); g.moveTo(e.r*0.22,-e.r*0.95); g.lineTo(e.r*0.14,-e.r*0.82); g.lineTo(e.r*0.06,-e.r*0.95); g.fill();
+  // лапы-когти
+  g.strokeStyle = bodyD; g.lineWidth = 6; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-e.r*0.5, 0); g.lineTo(-e.r*0.55, e.r*0.5); g.stroke();
+  g.beginPath(); g.moveTo(e.r*0.5, 0); g.lineTo(e.r*0.55, e.r*0.5); g.stroke();
+  g.strokeStyle = '#c9c0a8'; g.lineWidth = 2;
+  for (const cx of [-e.r*0.62, e.r*0.62]) {
+    for (let i = -1; i <= 1; i++) {
+      g.beginPath(); g.moveTo(cx, e.r*0.5); g.lineTo(cx + i*3, e.r*0.5 + 6); g.stroke();
+    }
+  }
+}
+
+// ---------- Отрисовка игрока ----------
 function drawPlayer(){
   if (!player) return;
-  // Тень
   ctx.fillStyle = '#00000044';
   ctx.beginPath(); ctx.ellipse(player.x, player.y+2, 17, 6, 0, 0, 7); ctx.fill();
-  // Аура боевого клича
   if (player.buffT > 0) {
     ctx.strokeStyle = '#f0c34a'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(player.x, player.y-18, 30 + Math.sin(performance.now()/150)*3, 0, 7); ctx.stroke();
   }
-  // Ледяной панцирь
   if (player.shieldT > 0) {
     ctx.strokeStyle = '#7ab0ff'; ctx.lineWidth = 3; ctx.setLineDash([6,4]);
     ctx.beginPath(); ctx.arc(player.x, player.y-16, 32, 0, 7); ctx.stroke();
     ctx.setLineDash([]);
   }
   drawHero(ctx, player.x, player.y, player);
-  // Имя и полоска HP
   ctx.fillStyle = '#f0c34a'; ctx.font = '12px Georgia'; ctx.textAlign = 'center';
   ctx.fillText(player.name, player.x, player.y - 52);
   ctx.fillStyle = '#00000088'; ctx.fillRect(player.x-20, player.y-48, 40, 4);
@@ -1108,7 +1317,6 @@ function drawPortraits(){
     const c = card.querySelector('canvas.portrait');
     const g = c.getContext('2d');
     g.clearRect(0,0,c.width,c.height);
-    // Фон портрета
     const grd = g.createRadialGradient(60,50,10,60,60,70);
     grd.addColorStop(0,'#2e2942'); grd.addColorStop(1,'#12101a');
     g.fillStyle = grd; g.fillRect(0,0,c.width,c.height);
@@ -1162,10 +1370,9 @@ function drawCircle(x,y,r,c){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x,y,r,
 
 function drawNPC(){
   ctx.fillStyle = '#00000044'; ctx.beginPath(); ctx.ellipse(elder.x, elder.y+2, 14, 5, 0, 0, 7); ctx.fill();
-  // Ряша старейшины
   ctx.fillStyle = '#3a5a8a';
   ctx.beginPath(); ctx.ellipse(elder.x, elder.y-10, 11, 12, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#d8d0c0'; // борода
+  ctx.fillStyle = '#d8d0c0';
   ctx.beginPath(); ctx.moveTo(elder.x-6, elder.y-6); ctx.quadraticCurveTo(elder.x, elder.y+8, elder.x+6, elder.y-6); ctx.fill();
   ctx.fillStyle = '#e8c8a0';
   ctx.beginPath(); ctx.arc(elder.x, elder.y-20, 8, 0, 7); ctx.fill();
@@ -1174,33 +1381,12 @@ function drawNPC(){
   ctx.fillStyle = '#222';
   ctx.beginPath(); ctx.arc(elder.x-3, elder.y-20, 1.4, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.arc(elder.x+3, elder.y-20, 1.4, 0, 7); ctx.fill();
-  // Посох
   ctx.strokeStyle = '#6a4a28'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(elder.x+12, elder.y+4); ctx.lineTo(elder.x+12, elder.y-30); ctx.stroke();
   ctx.fillStyle = '#7ab0ff';
   ctx.beginPath(); ctx.arc(elder.x+12, elder.y-33, 3 + Math.sin(performance.now()/300), 0, 7); ctx.fill();
   ctx.fillStyle = '#f0c34a'; ctx.font = '13px Georgia'; ctx.textAlign = 'center';
   ctx.fillText('❗ Старейшина', elder.x, elder.y - 40);
-}
-
-function drawEnemies(){
-  for (const e of enemies) {
-    if (e.dead) continue;
-    if (e.x < camX - 60 || e.x > camX + W() + 60) continue;
-    const flash = e.hitT > 0;
-    ctx.fillStyle = '#00000044'; ctx.beginPath(); ctx.ellipse(e.x, e.y+e.r*0.8, e.r, e.r*0.4, 0, 0, 7); ctx.fill();
-    drawCircle(e.x, e.y, e.r, flash ? '#fff' : e.color);
-    if (e.boss) {
-      drawCircle(e.x-e.r*0.4, e.y-e.r*0.3, e.r*0.15, '#ffd84a'); drawCircle(e.x+e.r*0.4, e.y-e.r*0.3, e.r*0.15, '#ffd84a');
-      for (let i = 0; i < 6; i++) { const a = i/6*Math.PI*2 + performance.now()/1000;
-        drawCircle(e.x + Math.cos(a)*e.r*1.2, e.y + Math.sin(a)*e.r*1.2, 4, '#b45aff'); }
-    }
-    const w = e.boss ? 80 : 34;
-    ctx.fillStyle = '#00000088'; ctx.fillRect(e.x-w/2, e.y-e.r-12, w, 5);
-    ctx.fillStyle = e.boss ? '#b45aff' : '#e04a3a'; ctx.fillRect(e.x-w/2, e.y-e.r-12, w*Math.max(0,e.hp/e.maxHp), 5);
-    if (e === target) { ctx.strokeStyle = '#e04a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r+6, 0, 7); ctx.stroke(); }
-    if (dist(e, player) < 160) { ctx.fillStyle = '#ccc'; ctx.font = '10px Georgia'; ctx.textAlign = 'center'; ctx.fillText(e.name, e.x, e.y - e.r - 16); }
-  }
 }
 
 function drawProjectiles(){
@@ -1227,32 +1413,95 @@ function drawFloats(){
   }
 }
 
-// ---------- Мини-карта ----------
+// ---------- КРУГЛЫЙ РАДАР ----------
+// Игрок всегда в центре, мир скроллится относительно него, север сверху.
 const mm = document.getElementById('minimap'), mctx = mm.getContext('2d');
 function drawMinimap(){
-  const s = mm.width;
+  const s = mm.width, c = s/2, R = c - 3;
+  const VIEW = 700; // сколько мировых единиц видно от центра до края радара
   mctx.clearRect(0,0,s,s);
+
+  mctx.save();
+  mctx.beginPath(); mctx.arc(c, c, R, 0, 7); mctx.clip();
+
   mctx.fillStyle = '#0d0b13'; mctx.fillRect(0,0,s,s);
-  const view = 900;
-  const vx = camX + W()/2, vy = camY + H()/2;
+
+  const px = player ? player.x : WORLD_W/2;
+  const py = player ? player.y : WORLD_H/2;
+  const toX = wx => c + (wx - px) * (R/VIEW);
+  const toY = wy => c + (wy - py) * (R/VIEW);
+
+  // Зоны цветными полосами
+  const zColors = {camp:'#3a5a3a', field:'#4a6a32', forest:'#25381e', swamp:'#3a4630', dungeon:'#332c3a'};
   for (const z of ZONES) {
-    if (z.x1 < vx - view || z.x0 > vx + view) continue;
-    const colors = {camp:'#3a5a3a', field:'#4a6a32', forest:'#25381e', swamp:'#3a4630', dungeon:'#332c3a'};
-    mctx.fillStyle = colors[z.type];
-    const zx0 = Math.max(0, (z.x0 - (vx-view))/(2*view)*s), zx1 = Math.min(s, (z.x1 - (vx-view))/(2*view)*s);
-    if (zx1 > zx0) mctx.fillRect(zx0, 0, zx1-zx0, s);
+    const zx0 = toX(z.x0), zx1 = toX(z.x1);
+    if (zx1 < -R*2 || zx0 > R*2) continue;
+    mctx.fillStyle = zColors[z.type];
+    mctx.fillRect(zx0, c - R*2.2, zx1 - zx0, R*4.4);
   }
+  // Границы зон
+  mctx.strokeStyle = '#00000066'; mctx.lineWidth = 2;
+  for (const z of ZONES) {
+    if (z.x0 <= 0) continue;
+    const zx = toX(z.x0);
+    if (Math.abs(zx - c) < R) {
+      mctx.beginPath(); mctx.moveTo(zx, c-R); mctx.lineTo(zx, c+R); mctx.stroke();
+    }
+  }
+
+  // Враги
   for (const e of enemies) {
-    if (e.dead || Math.abs(e.x - vx) > view || Math.abs(e.y - vy) > view) continue;
+    if (e.dead) continue;
+    const ex = toX(e.x), ey = toY(e.y);
+    if (Math.hypot(ex-c, ey-c) > R - 4) continue;
     mctx.fillStyle = e.boss ? '#b45aff' : '#e04a3a';
-    mctx.beginPath(); mctx.arc(s/2 + (e.x - vx)*s/2/view, s/2 + (e.y - vy)*s/2/view, e.boss?5:2.5, 0, 7); mctx.fill();
+    mctx.beginPath(); mctx.arc(ex, ey, e.boss ? 5 : 3, 0, 7); mctx.fill();
+    if (e === target) {
+      mctx.strokeStyle = '#ffd84a'; mctx.lineWidth = 1.5;
+      mctx.beginPath(); mctx.arc(ex, ey, 5.5, 0, 7); mctx.stroke();
+    }
   }
-  mctx.fillStyle = '#5aa0ff';
-  mctx.beginPath(); mctx.arc(s/2 + (elder.x - vx)*s/2/view, s/2 + (elder.y - vy)*s/2/view, 3, 0, 7); mfill();
+
+  // NPC
+  const nx = toX(elder.x), ny = toY(elder.y);
+  if (Math.hypot(nx-c, ny-c) < R - 4) {
+    mctx.fillStyle = '#5aa0ff';
+    mctx.beginPath(); mctx.arc(nx, ny, 3.5, 0, 7); mctx.fill();
+  }
+
+  // Игрок — всегда в центре, с пульсирующим кольцом
+  mctx.fillStyle = '#f0c34a';
+  mctx.beginPath(); mctx.arc(c, c, 4.5, 0, 7); mctx.fill();
+  mctx.strokeStyle = '#f0c34a88'; mctx.lineWidth = 1.5;
+  const pulse = 8 + Math.sin(performance.now()/300)*3;
+  mctx.beginPath(); mctx.arc(c, c, pulse, 0, 7); mctx.stroke();
+
+  // Луч-конус обзора в направлении взгляда
   if (player) {
-    mctx.fillStyle = '#f0c34a';
-    mctx.beginPath(); mctx.arc(s/2, s/2, 4, 0, 7); mctx.fill();
+    mctx.fillStyle = '#f0c34a33';
+    mctx.beginPath();
+    mctx.moveTo(c, c);
+    mctx.arc(c, c, R-2, player.dir - Math.PI/5, player.dir + Math.PI/5);
+    mctx.fill();
   }
+
+  mctx.restore();
+
+  // Внешнее кольцо радара с насечками
+  mctx.strokeStyle = '#6b5a2e'; mctx.lineWidth = 3;
+  mctx.beginPath(); mctx.arc(c, c, R, 0, 7); mctx.stroke();
+  mctx.strokeStyle = '#6b5a2e66'; mctx.lineWidth = 1;
+  for (let i = 0; i < 12; i++) {
+    const a = i/12 * Math.PI*2;
+    mctx.beginPath();
+    mctx.moveTo(c + Math.cos(a)*(R-4), c + Math.sin(a)*(R-4));
+    mctx.lineTo(c + Math.cos(a)*R, c + Math.sin(a)*R);
+    mctx.stroke();
+  }
+  // Указатель севера
+  mctx.fillStyle = '#f0c34a';
+  mctx.font = 'bold 11px Georgia'; mctx.textAlign = 'center';
+  mctx.fillText('N', c, 11);
 }
 
 // ---------- Игровой цикл ----------
@@ -1286,7 +1535,7 @@ function loop(t){
   }
   for (const ab of player.cls.abilities) ab.cdLeft = Math.max(0, (ab.cdLeft||0) - dt);
 
-  if (isTouch && player && !player.dead && target && !target.dead && dist(target, player) <= player.cls.range + 20) {
+  if (isTouch && !player.dead && target && !target.dead && dist(target, player) <= player.cls.range + 20) {
     autoAttack();
   }
   if (!isTouch && keys[' '] && target && !target.dead) autoAttack();
@@ -1296,8 +1545,14 @@ function loop(t){
     if (e.dead) { if (e.respawnAt && now > e.respawnAt && !e.boss) { e.dead = false; e.hp = e.maxHp; e.respawnAt = 0; } continue; }
     e.hitT = Math.max(0, e.hitT - dt); e.atkT = Math.max(0, e.atkT - dt);
     const d = dist(e, player);
-    if (!player.dead && d < e.aggro) {
-      if (d > e.r + 18) { e.x += (player.x-e.x)/d * e.spd*60*dt; e.y += (player.y-e.y)/d * e.spd*60*dt; }
+    e.aggroed = !player.dead && d < e.aggro;
+    if (e.aggroed) {
+      e.dir = Math.atan2(player.y - e.y, player.x - e.x);
+      if (d > e.r + 18) {
+        e.x += (player.x-e.x)/d * e.spd*60*dt;
+        e.y += (player.y-e.y)/d * e.spd*60*dt;
+        e.anim += dt;
+      }
       if (d < e.r + 30 && e.atkT <= 0) {
         e.atkT = e.atkCd;
         let dmg = e.dmg + rand(-2,2);
@@ -1310,7 +1565,12 @@ function loop(t){
       e.wanderT -= dt;
       if (e.wanderT <= 0) { e.wanderT = rand(1.5,4); e.wx = e.x + rand(-100,100); e.wy = e.y + rand(-100,100); }
       const wd = Math.hypot(e.wx-e.x, e.wy-e.y);
-      if (wd > 5 && e.x > 60 && e.x < WORLD_W-60) { e.x += (e.wx-e.x)/wd * e.spd*30*dt; e.y += (e.wy-e.y)/wd * e.spd*30*dt; }
+      if (wd > 5 && e.x > 60 && e.x < WORLD_W-60) {
+        e.dir = Math.atan2(e.wy - e.y, e.wx - e.x);
+        e.x += (e.wx-e.x)/wd * e.spd*30*dt;
+        e.y += (e.wy-e.y)/wd * e.spd*30*dt;
+        e.anim += dt;
+      }
     }
   }
   for (const p of projectiles) {
@@ -1365,7 +1625,7 @@ document.getElementById('startBtn').onclick = () => {
       chat('WASD — движение · ЛКМ по врагу — цель и атака · 1-3 — умения', 'sys');
       chat('Q — зелье · I — инвентарь · J — задания · Пробел — атака', 'sys');
     }
-    chat('Поговори со Старейшиной (синяя метка на мини-карте), чтобы взять первое задание.', 'warn');
+    chat('Поговори со Старейшиной (синяя метка на радаре), чтобы взять первое задание.', 'warn');
   }
 };
 drawPortraits();
