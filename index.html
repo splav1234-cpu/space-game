@@ -20,7 +20,7 @@
   #musicBtn{top:168px;left:12px;width:44px;height:44px;font-size:18px}
   #btnAtk{right:20px;bottom:80px;width:70px;height:70px;font-size:30px}
   #btnAct{right:100px;bottom:50px;width:54px;height:54px;font-size:22px;display:none}
-  #invPanel,#skillPanel{position:absolute;left:64px;width:250px;max-height:60vh;overflow-y:auto;display:none;pointer-events:auto;z-index:4}
+  #invPanel,#skillPanel{position:absolute;left:64px;width:250px;max-width:calc(100vw - 80px);max-height:60vh;overflow-y:auto;display:none;pointer-events:auto;z-index:4}
   #invPanel{top:116px}#skillPanel{top:168px}
   .close{position:absolute;top:4px;right:8px;cursor:pointer;font-size:16px}
   .wrow{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:12px;line-height:1.35}
@@ -126,6 +126,7 @@ const easeOut=t=>1-(1-t)*(1-t), easeIn=t=>t*t;
 const lerpAng=(a,b,t)=>{let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;};
 const angDiff=(a,b)=>{let d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;};
 const dist2D=(ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
+const nowSec=()=>performance.now()/1000;
 const flat=c=>new THREE.MeshStandardMaterial({color:c,roughness:0.85,flatShading:true});
 const $=function(id){ return document.getElementById(id); };
 const WEAPONS={
@@ -790,10 +791,20 @@ const QUESTS=[
   {target:'golem',need:1,offer:'На тракте проснулся Каменный Голем. С него падёт старая кираса стража.',text:'Одолейте Каменного Голема',done:'Голем повержен',reward:function(){player.dmgBonus+=5;updateHud();}},
   {target:'boss',need:1,final:true,offer:'Всё сложилось, Лира. Король Слизней гнездится у руин в пустыне — победи его.',text:'Победите Короля Слизней',done:'Король повержен',reward:function(){}}
 ];
-let questIdx=0, questActive=false, questReady=false;
+let questIdx=0, questActive=false, questReady=false, questBaseline=0, bossWasKilled=false;
 const killCounts={slime:0,wolf:0,skeleton:0,golem:0,boss:0};
 let healReadyAt=0;
-function questHave(){ const q=QUESTS[questIdx]; return q?(killCounts[q.target]||0):0; }
+function questHave(){
+  const q=QUESTS[questIdx];
+  return Math.max(0,(killCounts[q.target]||0)-questBaseline);
+}
+function acceptQuest(){
+  const q=QUESTS[questIdx];
+  questBaseline=killCounts[q.target]||0;
+  questActive=true; questReady=false;
+  if(q.final&&bossWasKilled) questReady=true;
+  checkQuestProgress();
+}
 function zoneLevelAt(x,z){
   const r=Math.hypot(x,z), dr=dist2D(x,z,RUINS.x,RUINS.z);
   if(r<VILLAGE.r) return 0;
@@ -817,7 +828,7 @@ function updateQuest(){
   } else html+='<b>Все задания выполнены!</b> Долина свободна';
   const z=zoneLevelAt(player.x,player.z);
   html+='<div style="margin-top:4px;font-size:11.5px">🗺 '+(z===0?'Деревня — за стеной безопасно'
-    :'Зона: <b style="color:#'+TIER_COLORS[z-1].toString(16).padStart(6,'0')+'">'+TIER_NAME[z-1]+'</b>')+'</div>';
+    :'Зона: <b style="color:#'+TIER_COLORS[z-1].getHexString()+'">'+TIER_NAME[z-1]+'</b>')+'</div>';
   html+='<div style="font-size:11.5px">'+BIOME_RU[dominantBiome(player.x,player.z)]+'</div>';
   $('quest').innerHTML=html;
 }
@@ -840,7 +851,7 @@ function completeQuest(){
   updateQuest();
 }
 let enemies=[], waves=[], drops=[], parts=[], fireballs=[], shards=[], respawnQueue=[];
-let bossRef=null, gameState='play', shakeT=0;
+let bossRef=null, gameState='menu', shakeT=0, safeMsgT=0;
 function buildSlime(col){
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.SphereGeometry(0.5,10,8),flat(col));
@@ -949,6 +960,7 @@ function createEnemy(x,z,o){
   const fg=new THREE.Mesh(fgG,new THREE.MeshBasicMaterial({color:TIER_COLORS[lvl-1]}));
   fg.position.set(-0.55,0,0.01);
   bar.add(bg,fg); bar.scale.setScalar(B.barSc);
+  bar.visible=false;
   scene.add(bar);
   e.bar=bar; e.fgBar=fg;
   enemies.push(e); scene.add(e.g);
@@ -993,10 +1005,10 @@ function mobTry(e,nx,nz){
 function scheduleRespawn(type,lvl){
   const plan=SPAWN_PLAN.find(function(p){ return p.type===type&&p.lvl===lvl; });
   if(!plan) return;
-  respawnQueue.push({type:type,lvl:lvl,ring:plan.r,at:performance.now()/1000+rand(20,25)});
+  respawnQueue.push({type:type,lvl:lvl,ring:plan.r,at:nowSec()+rand(20,25)});
 }
 function updateRespawn(){
-  const now=performance.now()/1000;
+  const now=nowSec();
   for(let i=respawnQueue.length-1;i>=0;i--){
     const r=respawnQueue[i];
     if(now<r.at) continue;
@@ -1007,15 +1019,17 @@ function updateRespawn(){
 }
 function gainXp(n){
   player.xp+=n;
+  let leveled=false;
   while(player.xp>=player.xpNeed){
     player.xp-=player.xpNeed;
     player.xpNeed=Math.round(player.xpNeed*1.4);
     player.lvl++; player.maxHp+=12; player.hp=player.maxHp;
     player.maxMana+=8; player.mana=player.maxMana; player.dmgBonus+=3;
-    skillPoints++;
+    skillPoints++; leveled=true;
     msg('Уровень '+player.lvl+'! ⚡ Очко навыка в копилке',3000);
     sfx(440,880,0.3,'triangle',0.15);
   }
+  if(leveled) equipWeapon(player.weapon);
   updateHud();
 }
 function dealDamage(base){
@@ -1059,6 +1073,7 @@ function explodeFireball(fb){
     }
   }
   scene.remove(fb.m);
+  fb.life=0;
 }
 function hitEnemy(e,dmg,isCrit){
   e.hp-=dmg; e.aggro=true;
@@ -1072,6 +1087,8 @@ function hitEnemy(e,dmg,isCrit){
 }
 function killEnemy(e){
   e.dead=true; e.deathT=0.3;
+  e.bar.visible=false;
+  if(e.type==='boss') bossWasKilled=true;
   gainXp(e.xp);
   killCounts[e.type]=(killCounts[e.type]||0)+1;
   dropLoot(e.x+rand(-0.6,0.6),e.z+rand(-0.6,0.6),Math.random()<0.25?'heart':'coin');
@@ -1102,7 +1119,8 @@ function damagePlayer(dmg,src){
   popText(new THREE.Vector3(player.x,playerG.position.y+2,player.z),def>0?'-'+finalDmg+' 🛡':'-'+finalDmg,'dmg');
   if(src){
     const dx=player.x-src.x, dz=player.z-src.z, d=Math.hypot(dx,dz)||1;
-    player.x+=dx/d*1.2; player.z+=dz/d*1.2;
+    const res=collide(player.x+dx/d*1.2,player.z+dz/d*1.2,0.45);
+    player.x=res[0]; player.z=res[1];
   }
   if(player.hp<=0){ player.hp=0; die(); }
   updateHud();
@@ -1175,7 +1193,7 @@ function talkToElder(){
   const q=QUESTS[questIdx];
   if(!questActive){
     showDialog('Старейшина Борин',q.offer,[
-      {label:'Принимаю',cb:function(){questActive=true;questReady=false;checkQuestProgress();msg('Новое задание принято',2500);}},
+      {label:'Принимаю',cb:function(){acceptQuest();msg('Новое задание принято',2500);}},
       {label:'Позже'}
     ]);
   } else if(questReady){
@@ -1185,7 +1203,7 @@ function talkToElder(){
         if(questIdx<QUESTS.length){
           const nq=QUESTS[questIdx];
           showDialog('Старейшина Борин',nq.offer,[
-            {label:'Принимаю',cb:function(){questActive=true;questReady=false;checkQuestProgress();msg('Новое задание принято',2500);}},
+            {label:'Принимаю',cb:function(){acceptQuest();msg('Новое задание принято',2500);}},
             {label:'Позже'}
           ]);
         }
@@ -1218,6 +1236,7 @@ function talkToHealer(){
 const keys={};
 addEventListener('keydown',function(e){
   keys[e.code]=true;
+  if(gameState!=='play') return;
   if(e.code==='Space'){ e.preventDefault(); doAttack(); }
   if(e.code==='KeyE') tryInteract();
   if(e.code==='KeyI') toggleInv();
@@ -1434,6 +1453,7 @@ function updatePlayer(dt){
 }
 function updateFireballs(dt){
   for(const fb of fireballs){
+    if(fb.life<=0) continue;
     fb.life-=dt;
     fb.m.position.x+=fb.vx*dt;
     fb.m.position.z+=fb.vz*dt;
@@ -1456,7 +1476,7 @@ function updateEnemies(dt){
     if(e.dead){
       e.deathT-=dt;
       e.g.scale.setScalar(Math.max(0.001,e.scale*e.deathT/0.3));
-      if(e.deathT<=0){ scene.remove(e.g); scene.remove(e.bar); enemies.splice(enemies.indexOf(e),1); }
+      if(e.deathT<=0){ scene.remove(e.g); scene.remove(e.bar); e.remove=true; }
       continue;
     }
     e.bob+=dt*5;
@@ -1480,7 +1500,7 @@ function updateEnemies(dt){
     if(dp>28) e.aggro=false;
     if(playerSafe&&e.aggro){
       e.aggro=false;
-      msg('Стены деревни защищают — твари отступают',1800);
+      if(nowSec()-safeMsgT>3){ safeMsgT=nowSec(); msg('Стены деревни защищают — твари отступают',1800); }
     }
     if(e.aggro&&gameState==='play'){
       if(dp>e.atkR){
@@ -1522,6 +1542,7 @@ function updateEnemies(dt){
     e.fgBar.scale.x=Math.max(0.001,e.hp/e.maxHp);
     e.bar.visible=e.aggro;
   }
+  enemies=enemies.filter(function(e){ return !e.remove; });
   if(gameState==='play') updateRespawn();
   for(const w of waves){
     w.r+=w.speed*dt;
@@ -1531,8 +1552,9 @@ function updateEnemies(dt){
       damagePlayer(w.dmg,{x:w.m.position.x,z:w.m.position.z});
     }
     w.m.material.opacity=clamp(1-w.r/15,0,1);
-    if(w.r>15){ scene.remove(w.m); waves.splice(waves.indexOf(w),1); }
+    if(w.r>15){ scene.remove(w.m); w.done=true; }
   }
+  waves=waves.filter(function(w){ return !w.done; });
 }
 function updateItems(dt){
   for(const d of drops){
