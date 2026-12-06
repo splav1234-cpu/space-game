@@ -1,434 +1,466 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Долина Осколков (Lite)</title>
-<style>
-  body { margin:0; overflow:hidden; background:#050510; font-family: 'Segoe UI', sans-serif; user-select:none; }
-  canvas { display:block; width:100vw; height:100vh; }
-  
-  /* Экран меню */
-  #ui-menu {
-    position:absolute; top:0; left:0; width:100%; height:100%;
-    background:radial-gradient(circle at center, #1a102a 0%, #000 100%);
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    color:#fff; pointer-events:auto; z-index:10;
-  }
-  h1 { color:#f0c34a; text-shadow:0 0 10px #f0c34a; margin-bottom:10px; }
-  .desc { color:#aaa; margin-bottom:30px; text-align:center; max-width:400px; }
-  
-  /* Карточки классов */
-  .classes { display:flex; gap:20px; flex-wrap:wrap; justify-content:center; width:100%; max-width:600px; }
-  .card {
-    width:160px; height:220px;
-    background:rgba(255,255,255,0.05); border:1px solid #444;
-    border-radius:8px; padding:10px; cursor:pointer; transition:0.2s;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    text-align:center;
-  }
-  .card:hover { border-color:#f0c34a; background:rgba(240, 195, 74, 0.1); }
-  .card.selected { border-color:#f0c34a; box-shadow:0 0 15px #f0c34a; }
-  .card-name { font-weight:bold; color:#f0c34a; font-size:18px; margin-bottom:5px; }
-  .card-race { color:#888; font-size:12px; margin-bottom:10px; }
-  .card-desc { font-size:11px; color:#ccc; line-height:1.3; }
-  
-  /* Кнопки */
-  .btn {
-    margin-top:30px; padding:12px 30px;
-    background:#f0c34a; color:#000; border:none;
-    font-weight:bold; cursor:pointer; font-size:16px;
-    box-shadow:0 4px 0 #b8902b;
-  }
-  .btn:active { transform:translateY(4px); box-shadow:none; }
-  .btn:disabled { background:#555; color:#888; box-shadow:none; cursor:not-allowed; }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Долина Осколков</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        canvas { display: block; width: 100vw; height: 100vh; }
 
-  /* HUD */
-  #ui-hud { position:absolute; top:10px; left:10px; color:#fff; pointer-events:none; }
-  .stat-box { background:rgba(0,0,0,0.6); padding:8px 12px; border-radius:4px; margin-bottom:5px; }
-  .bar-bg { width:150px; height:12px; background:#333; border-radius:6px; overflow:hidden; margin-top:4px; }
-  .bar-fill { height:100%; width:100%; transition:width 0.2s; }
-  .hp-fill { background:linear-gradient(90deg, #ff4d4d, #ff0000); }
-  .mp-fill { background:linear-gradient(90deg, #4d8cff, #0066ff); }
-  
-  /* Джойстик (мобильный) */
-  #joy-base {
-    display:none; position:absolute; bottom:40px; left:40px;
-    width:120px; height:120px; border-radius:50%;
-    background:rgba(255,255,255,0.1); border:2px solid rgba(255,255,255,0.3);
-  }
-  #joy-stick {
-    position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
-    width:50px; height:50px; border-radius:50%;
-    background:#f0c34a; border:2px solid #fff;
-  }
-  
-  /* Инвентарь/Квесты (мини) */
-  #ui-side { position:absolute; right:10px; top:10px; width:200px; color:#fff; }
-  .panel-title { font-size:14px; color:#f0c34a; border-bottom:1px solid #444; padding-bottom:4px; margin-bottom:8px; }
-  .log-entry { font-size:12px; color:#aaa; margin-bottom:4px; }
-  .log-sys { color:#7fff7f; }
-  .log-warn { color:#ffaa00; }
-</style>
+        /* --- UI Меню --- */
+        #ui-menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #2a1a40 0%, #000 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: white; pointer-events: auto; z-index: 10;
+            text-align: center;
+        }
+        h1 { color: #ffd700; text-shadow: 0 0 20px #ffd700; margin-bottom: 10px; font-size: 3rem; }
+        .subtitle { color: #aaa; margin-bottom: 30px; max-width: 400px; line-height: 1.4; }
+        
+        input#nameInput {
+            padding: 12px; width: 250px; margin-bottom: 20px;
+            background: rgba(255,255,255,0.1); border: 1px solid #555; color: white;
+            text-align: center; border-radius: 4px;
+        }
+        input#nameInput:focus { outline: none; border-color: #ffd700; }
+
+        .classes-grid {
+            display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 700px; margin-bottom: 30px;
+        }
+        .card {
+            width: 180px; height: 240px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px; padding: 15px;
+            cursor: pointer; transition: all 0.3s ease;
+            display: flex; flex-direction: column; justify-content: space-between;
+            position: relative;
+        }
+        .card:hover { transform: translateY(-5px); border-color: #ffd700; }
+        .card.selected { border-color: #ffd700; box-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+        
+        .card-header { text-align: center; }
+        .card-name { font-size: 24px; font-weight: bold; color: #ffd700; margin-bottom: 5px; }
+        .card-race { font-size: 14px; color: #aaa; margin-bottom: 15px; }
+        .card-desc { font-size: 12px; color: #ccc; line-height: 1.4; }
+
+        button#startBtn {
+            padding: 15px 40px; background: #ffd700; color: #000;
+            border: none; font-size: 18px; font-weight: bold;
+            cursor: pointer; border-radius: 50px; box-shadow: 0 4px 0 #b8a000;
+            transition: transform 0.1s;
+        }
+        button#startBtn:active { transform: translateY(4px); box-shadow: none; }
+        button#startBtn:disabled { background: #555; color: #888; box-shadow: none; cursor: not-allowed; }
+
+        /* --- HUD (Интерфейс игры) --- */
+        #ui-hud {
+            position: absolute; top: 20px; left: 20px;
+            color: white; pointer-events: none; z-index: 5;
+            background: rgba(0,0,0,0.6); padding: 15px; border-radius: 8px;
+            min-width: 200px;
+        }
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px; }
+        .bar-container { width: 100%; height: 10px; background: #333; border-radius: 5px; overflow: hidden; margin-top: 3px; }
+        .bar-fill { height: 100%; width: 100%; transition: width 0.2s; }
+        .hp-bar { background: linear-gradient(90deg, #ff4d4d, #ff0000); }
+        .mp-bar { background: linear-gradient(90deg, #4d8cff, #0066ff); }
+
+        #ui-log {
+            position: absolute; bottom: 20px; right: 20px;
+            width: 250px; max-height: 200px; overflow-y: auto;
+            color: white; pointer-events: none; z-index: 5;
+            background: rgba(0,0,0,0.6); padding: 10px; border-radius: 8px;
+            font-size: 12px;
+        }
+        .log-entry { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 2px; }
+        .log-sys { color: #7fff7f; }
+        .log-warn { color: #ffaa00; }
+
+        /* --- Джойстик (для телефонов) --- */
+        #joy-base {
+            display: none; /* Скрыт по умолчанию, покажем JS-ом */
+            position: absolute; bottom: 40px; left: 40px;
+            width: 120px; height: 120px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.3);
+        }
+        #joy-stick {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 50px; height: 50px; border-radius: 50%;
+            background: #ffd700; border: 2px solid white;
+        }
+    </style>
 </head>
 <body>
 
-<canvas id="game"></canvas>
+<canvas id="gameCanvas"></canvas>
 
 <!-- Меню -->
 <div id="ui-menu">
-  <h1>ДОЛИНА ОСКОЛКОВ</h1>
-  <div class="desc">Осколки древней магии разбросаны по долине… Сумеешь собрать их все?</div>
-  <input id="nameInput" type="text" placeholder="Имя героя" style="padding:10px; margin-bottom:20px; width:200px; text-align:center; border:1px solid #555; background:#111; color:#fff;">
-  
-  <div class="classes">
-    <div class="card selected" data-class="warrior">
-      <div class="card-name">Воин</div>
-      <div class="card-race">орк-варвар</div>
-      <div class="card-desc">Много здоровья. Сокрушительный «Вихрь» бьёт по площади.</div>
+    <h1>ДОЛИНА ОСКОЛКОВ</h1>
+    <div class="subtitle">Осколки древней магии разбросаны по долине… Сумеешь собрать их все?</div>
+    <input id="nameInput" type="text" placeholder="Имя героя" value="Герой">
+    
+    <div class="classes-grid">
+        <div class="card selected" data-class="warrior">
+            <div class="card-header">
+                <div class="card-name">Воин</div>
+                <div class="card-race">орк-варвар</div>
+            </div>
+            <div class="card-desc">Гроза полей. Много здоровья, сокрушительный «Вихрь» бьёт по площади.</div>
+        </div>
+        <div class="card" data-class="mage">
+            <div class="card-header">
+                <div class="card-name">Маг</div>
+                <div class="card-race">эльфийка-волшебница</div>
+            </div>
+            <div class="card-desc">Повелительница огня. Огненные шары летят издалека, «Метеор» сжигает всё вокруг.</div>
+        </div>
+        <div class="card" data-class="archer">
+            <div class="card-header">
+                <div class="card-name">Лучник</div>
+                <div class="card-race">человек</div>
+            </div>
+            <div class="card-desc">Быстрый стрелок. Меткие выстрелы на дистанции и ураган «Града стрел».</div>
+        </div>
     </div>
-    <div class="card" data-class="mage">
-      <div class="card-name">Маг</div>
-      <div class="card-race">эльфийка-волшебница</div>
-      <div class="card-desc">Повелительница огня. «Метеор» сжигает всё вокруг.</div>
-    </div>
-    <div class="card" data-class="archer">
-      <div class="card-name">Лучник</div>
-      <div class="card-race">человек</div>
-      <div class="card-desc">Быстрый стрелок. «Град стрел» накрывает врагов.</div>
-    </div>
-  </div>
-  <button id="startBtn" class="btn">НАЧАТЬ ПРИКЛЮЧЕНИЕ</button>
+    <button id="startBtn">НАЧАТЬ ПРИКЛЮЧЕНИЕ</button>
 </div>
 
 <!-- HUD -->
 <div id="ui-hud">
-  <div class="stat-box">
-    <div style="font-weight:bold;">Игрок: <span id="pName">—</span></div>
-    <div>HP <span id="pHP">0</span>/<span id="pMaxHP">0</span></div>
-    <div class="bar-bg"><div id="hpBar" class="bar-fill hp-fill"></div></div>
-    <div>MP <span id="pMP">0</span>/<span id="pMaxMP">0</span></div>
-    <div class="bar-bg"><div id="mpBar" class="bar-fill mp-fill"></div></div>
-    <div>Lvl <span id="pLvl">1</span> | XP <span id="pXP">0</span>/<span id="pNextXP">100</span></div>
-  </div>
+    <div class="stat-row"><strong>Игрок:</strong> <span id="pName">—</span></div>
+    <div class="stat-row"><span>HP</span> <span id="pHP">0</span>/<span id="pMaxHP">0</span></div>
+    <div class="bar-container"><div id="hpBar" class="bar-fill hp-bar"></div></div>
+    <div class="stat-row"><span>MP</span> <span id="pMP">0</span>/<span id="pMaxMP">0</span></div>
+    <div class="bar-container"><div id="mpBar" class="bar-fill mp-bar"></div></div>
+    <div class="stat-row"><span>Lvl</span> <span id="pLvl">1</span> | <span>XP</span> <span id="pXP">0</span>/<span id="pNextXP">100</span></div>
 </div>
 
-<!-- Боковая панель -->
-<div id="ui-side">
-  <div class="panel-title">Журнал</div>
-  <div id="log" class="log-entry">Добро пожаловать в Долину Осколков.</div>
+<!-- Лог -->
+<div id="ui-log">
+    <div class="log-entry log-sys">Добро пожаловать в Долину Осколков.</div>
 </div>
 
 <!-- Джойстик -->
 <div id="joy-base">
-  <div id="joy-stick"></div>
+    <div id="joy-stick"></div>
 </div>
 
 <script>
 'use strict';
 
-const cv = document.getElementById('game');
-const ctx = cv.getContext('2d');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
 
-// --- Конфигурация ---
+// --- Конфигурация мира ---
 const WORLD_W = 2000;
 const WORLD_H = 1200;
 const TILE_SIZE = 64;
 
-// Классы
-const CLASSES = {
-  warrior: { hp: 120, mp: 40, atk: 15, spd: 2.5, color: '#ff6b6b', name: 'Воин' },
-  mage:    { hp: 80,  mp: 100, atk: 20, spd: 2.2, color: '#6c5ce7', name: 'Маг' },
-  archer:  { hp: 90,  mp: 70,  atk: 18, spd: 3.0, color: '#00cec9', name: 'Лучник' }
+// --- Данные классов ---
+const CLASS_STATS = {
+    warrior: { hp: 120, mp: 40, atk: 15, spd: 2.5, color: '#ff6b6b', name: 'Воин' },
+    mage:    { hp: 80,  mp: 100, atk: 20, spd: 2.2, color: '#6c5ce7', name: 'Маг' },
+    archer:  { hp: 90,  mp: 70,  atk: 18, spd: 3.0, color: '#00cec9', name: 'Лучник' }
 };
 
-// Состояние игры
-let gameState = 'MENU'; // MENU, PLAY
+// --- Состояние игры ---
+let gameState = 'MENU'; // MENU или PLAY
 let player = null;
 let enemies = ;
 let particles = ;
 let camera = { x: 0, y: 0 };
-let keys = {};
+
+// --- Управление ---
+const keys = {};
 let joy = { x: 0, y: 0 };
 
 // --- Инициализация UI ---
 const cards = document.querySelectorAll('.card');
 cards.forEach(card => {
-  card.addEventListener('click', () => {
-    cards.forEach(c => c.classList.remove('selected'));
-    card.classList.add('selected');
-  });
+    card.addEventListener('click', () => {
+        cards.forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+    });
 });
 
 document.getElementById('startBtn').addEventListener('click', () => {
-  const name = document.getElementById('nameInput').value.trim();
-  if (!name) return alert('Введите имя!');
-  
-  const selectedClass = document.querySelector('.card.selected').dataset.class;
-  const stats = CLASSES[selectedClass];
-  
-  player = {
-    x: 100, y: 100,
-    vx: 0, vy: 0,
-    hp: stats.hp, maxHp: stats.hp,
-    mp: stats.mp, maxMp: stats.mp,
-    atk: stats.atk,
-    spd: stats.spd,
-    color: stats.color,
-    name: name,
-    class: selectedClass,
-    level: 1,
-    xp: 0,
-    nextXP: 100,
-    radius: 12,
-    attackTimer: 0,
-    attackCooldown: 1.0 // секунды
-  };
-  
-  // Спавн врагов
-  spawnEnemies();
-  
-  // Скрыть меню
-  document.getElementById('ui-menu').style.display = 'none';
-  document.getElementById('joy-base').style.display = 'block'; // Показываем джойстик для мобильных
-  
-  gameState = 'PLAY';
-  updateHUD();
-  loop();
+    const name = document.getElementById('nameInput').value.trim();
+    if (!name) return alert('Введите имя героя!');
+    
+    const selectedClass = document.querySelector('.card.selected').dataset.class;
+    const stats = CLASS_STATS[selectedClass];
+    
+    player = {
+        x: 100, y: 100,
+        vx: 0, vy: 0,
+        hp: stats.hp, maxHp: stats.hp,
+        mp: stats.mp, maxMp: stats.mp,
+        atk: stats.atk,
+        spd: stats.spd,
+        color: stats.color,
+        name: name,
+        class: selectedClass,
+        level: 1,
+        xp: 0,
+        nextXP: 100,
+        radius: 12,
+        attackTimer: 0,
+        attackCooldown: 1.0
+    };
+    
+    spawnEnemies();
+    
+    // Переключаем экраны
+    document.getElementById('ui-menu').style.display = 'none';
+    document.getElementById('joy-base').style.display = 'block'; // Показываем джойстик
+    
+    gameState = 'PLAY';
+    updateHUD();
+    resizeCanvas();
+    loop();
 });
 
-// --- Логика игры ---
-
 function spawnEnemies() {
-  for(let i=0; i<10; i++) {
-    const ex = Math.random() * WORLD_W;
-    const ey = Math.random() * WORLD_H;
-    // Не спавним слишком близко к игроку
-    if (Math.hypot(ex-player.x, ey-player.y) < 200) continue;
-    
-    enemies.push({
-      x: ex, y: ey,
-      hp: 30, maxHp: 30,
-      atk: 8,
-      spd: 1.5,
-      color: '#ff9f43',
-      radius: 10,
-      dead: false
+    enemies = ;
+    for(let i = 0; i < 10; i++) {
+        const ex = Math.random() * WORLD_W;
+        const ey = Math.random() * WORLD_H;
+        // Не спавним слишком близко к игроку
+        if (Math.hypot(ex - player.x, ey - player.y) < 200) continue;
+        
+        enemies.push({
+            x: ex, y: ey,
+            hp: 30, maxHp: 30,
+            atk: 8,
+            spd: 1.5,
+            color: '#ff9f43',
+            radius: 10,
+            dead: false,
+            attackTimer: 0
+        });
+    }
+}
+
+function addParticle(x, y, color, size = 3, life = 30) {
+    particles.push({ 
+        x, y, color, size, life, 
+        vx: (Math.random() - 0.5) * 2, 
+        vy: (Math.random() - 0.5) * 2 
     });
-  }
 }
 
-function addParticle(x, y, color, size=3, life=30) {
-  particles.push({ x, y, color, size, life, vx: (Math.random()-0.5)*2, vy: (Math.random()-0.5)*2 });
-}
-
+// --- Игровой цикл ---
 function update() {
-  if (gameState !== 'PLAY' || player.hp <= 0) return;
+    if (gameState !== 'PLAY' || player.hp <= 0) return;
 
-  // Движение игрока
-  let moveX = 0;
-  let moveY = 0;
+    // 1. Движение игрока
+    let moveX = 0;
+    let moveY = 0;
 
-  if (keys['w'] || keys['ArrowUp'] || joy.y < -0.5) moveY = -1;
-  if (keys['s'] || keys['ArrowDown'] || joy.y > 0.5) moveY = 1;
-  if (keys['a'] || keys['ArrowLeft'] || joy.x < -0.5) moveX = -1;
-  if (keys['d'] || keys['ArrowRight'] || joy.x > 0.5) moveX = 1;
+    if (keys['w'] || keys['ArrowUp'] || joy.y < -0.5) moveY = -1;
+    if (keys['s'] || keys['ArrowDown'] || joy.y > 0.5) moveY = 1;
+    if (keys['a'] || keys['ArrowLeft'] || joy.x < -0.5) moveX = -1;
+    if (keys['d'] || keys['ArrowRight'] || joy.x > 0.5) moveX = 1;
 
-  if (moveX !== 0 || moveY !== 0) {
-    const len = Math.hypot(moveX, moveY);
-    moveX /= len; moveY /= len;
-    
-    player.x += moveX * player.spd;
-    player.y += moveY * player.spd;
+    if (moveX !== 0 || moveY !== 0) {
+        const len = Math.hypot(moveX, moveY);
+        moveX /= len; moveY /= len;
+        
+        player.x += moveX * player.spd;
+        player.y += moveY * player.spd;
 
-    // Границы мира
-    player.x = Math.max(player.radius, Math.min(WORLD_W - player.radius, player.x));
-    player.y = Math.max(player.radius, Math.min(WORLD_H - player.radius, player.y));
-  }
-
-  // Камера следует за игроком
-  camera.x = player.x - cv.width / 2;
-  camera.y = player.y - cv.height / 2;
-
-  // Враги
-  enemies.forEach(enemy => {
-    if (enemy.dead) return;
-    
-    const dx = enemy.x - player.x;
-    const dy = enemy.y - player.y;
-    const dist = Math.hypot(dx, dy);
-    
-    if (dist < 300) { // Дистанция преследования
-      enemy.x -= (dx / dist) * enemy.spd;
-      enemy.y -= (dy / dist) * enemy.spd;
+        // Границы мира
+        player.x = Math.max(player.radius, Math.min(WORLD_W - player.radius, player.x));
+        player.y = Math.max(player.radius, Math.min(WORLD_H - player.radius, player.y));
     }
 
-    // Атака игрока
-    if (dist < enemy.radius + player.radius) {
-      // Урон по игроку (простой таймер, чтобы не убило мгновенно)
-      if (enemy.attackTimer <= 0) {
-        player.hp -= enemy.atk;
-        addParticle(player.x, player.y, '#ff0000', 5);
-        enemy.attackTimer = 1.0;
-        if (player.hp <= 0) {
-          player.hp = 0;
-          alert("Вы погибли! Обновите страницу, чтобы начать заново.");
+    // Камера следует за игроком
+    camera.x = player.x - canvas.width / 2;
+    camera.y = player.y - canvas.height / 2;
+
+    // 2. Враги
+    enemies.forEach(enemy => {
+        if (enemy.dead) return;
+        
+        const dx = enemy.x - player.x;
+        const dy = enemy.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        
+        // Преследование
+        if (dist < 300) { 
+            enemy.x -= (dx / dist) * enemy.spd;
+            enemy.y -= (dy / dist) * enemy.spd;
         }
-      }
-      enemy.attackTimer -= 1/60;
-    }
-  });
 
-  // Автоатака игрока
-  player.attackTimer -= 1/60;
-  if (player.attackTimer <= 0) {
-    // Ищем ближайшего врага
-    let target = null;
-    let minDist = 200; // Дистанция атаки
-    
-    enemies.forEach(e => {
-      if (e.dead) return;
-      const d = Math.hypot(e.x - player.x, e.y - player.y);
-      if (d < minDist) {
-        minDist = d;
-        target = e;
-      }
+        // Атака игрока
+        if (dist < enemy.radius + player.radius) {
+            if (enemy.attackTimer <= 0) {
+                player.hp -= enemy.atk;
+                addParticle(player.x, player.y, '#ff0000', 5);
+                enemy.attackTimer = 1.0;
+                
+                if (player.hp <= 0) {
+                    player.hp = 0;
+                    alert("Вы погибли! Обновите страницу, чтобы начать заново.");
+                }
+            }
+            enemy.attackTimer -= 1/60;
+        }
     });
 
-    if (target) {
-      target.hp -= player.atk;
-      addParticle(target.x, target.y, player.color, 4);
-      
-      if (target.hp <= 0) {
-        target.dead = true;
-        player.xp += 20;
-        log(`Убит враг! Получено 20 XP.`, 'log-sys');
-        checkLevelUp();
-      }
-      player.attackTimer = player.attackCooldown;
-    }
-  }
+    // 3. Автоатака игрока
+    player.attackTimer -= 1/60;
+    if (player.attackTimer <= 0) {
+        let target = null;
+        let minDist = 200; // Дистанция атаки
+        
+        enemies.forEach(e => {
+            if (e.dead) return;
+            const d = Math.hypot(e.x - player.x, e.y - player.y);
+            if (d < minDist) {
+                minDist = d;
+                target = e;
+            }
+        });
 
-  // Частицы
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    p.life--;
-    if (p.life <= 0) particles.splice(i, 1);
-  }
+        if (target) {
+            target.hp -= player.atk;
+            addParticle(target.x, target.y, player.color, 4);
+            
+            if (target.hp <= 0) {
+                target.dead = true;
+                player.xp += 20;
+                log(`Убит враг! Получено 20 XP.`, 'log-sys');
+                checkLevelUp();
+            }
+            player.attackTimer = player.attackCooldown;
+        }
+    }
+
+    // 4. Частицы
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
 }
 
 function checkLevelUp() {
-  if (player.xp >= player.nextXP) {
-    player.level++;
-    player.xp -= player.nextXP;
-    player.nextXP = Math.floor(player.nextXP * 1.5);
-    player.maxHp += 20;
-    player.hp = player.maxHp;
-    player.maxMp += 10;
-    player.mp = player.maxMp;
-    log(`Уровень повышен! Теперь вы \${player.level} уровня.`, 'log-sys');
-    updateHUD();
-  }
+    if (player.xp >= player.nextXP) {
+        player.level++;
+        player.xp -= player.nextXP;
+        player.nextXP = Math.floor(player.nextXP * 1.5);
+        player.maxHp += 20;
+        player.hp = player.maxHp;
+        player.maxMp += 10;
+        player.mp = player.maxMp;
+        log(`Уровень повышен! Теперь вы \${player.level} уровня.`, 'log-sys');
+        updateHUD();
+    }
 }
 
 function updateHUD() {
-  document.getElementById('pName').textContent = player.name;
-  document.getElementById('pHP').textContent = Math.floor(player.hp);
-  document.getElementById('pMaxHP').textContent = player.maxHp;
-  document.getElementById('pMP').textContent = Math.floor(player.mp);
-  document.getElementById('pMaxMP').textContent = player.maxMp;
-  document.getElementById('pLvl').textContent = player.level;
-  document.getElementById('pXP').textContent = player.xp;
-  document.getElementById('pNextXP').textContent = player.nextXP;
-  
-  const hpPercent = (player.hp / player.maxHp) * 100;
-  const mpPercent = (player.mp / player.maxMp) * 100;
-  
-  document.getElementById('hpBar').style.width = hpPercent + '%';
-  document.getElementById('mpBar').style.width = mpPercent + '%';
+    document.getElementById('pName').textContent = player.name;
+    document.getElementById('pHP').textContent = Math.floor(player.hp);
+    document.getElementById('pMaxHP').textContent = player.maxHp;
+    document.getElementById('pMP').textContent = Math.floor(player.mp);
+    document.getElementById('pMaxMP').textContent = player.maxMp;
+    document.getElementById('pLvl').textContent = player.level;
+    document.getElementById('pXP').textContent = player.xp;
+    document.getElementById('pNextXP').textContent = player.nextXP;
+    
+    const hpPercent = (player.hp / player.maxHp) * 100;
+    const mpPercent = (player.mp / player.maxMp) * 100;
+    
+    document.getElementById('hpBar').style.width = hpPercent + '%';
+    document.getElementById('mpBar').style.width = mpPercent + '%';
 }
 
-function log(msg, cls='log-entry') {
-  const logDiv = document.getElementById('log');
-  const line = document.createElement('div');
-  line.className = cls;
-  line.textContent = msg;
-  logDiv.prepend(line);
-  // Ограничим количество строк
-  while(logDiv.children.length > 10) logDiv.removeChild(logDiv.lastChild);
+function log(msg, cls = 'log-entry') {
+    const logDiv = document.getElementById('ui-log');
+    const line = document.createElement('div');
+    line.className = cls;
+    line.textContent = msg;
+    logDiv.prepend(line);
+    
+    // Ограничим количество строк в логе
+    while(logDiv.children.length > 10) logDiv.removeChild(logDiv.lastChild);
 }
 
 function draw() {
-  // Очистка
-  ctx.fillStyle = '#1a1a2e';
-  ctx.fillRect(0, 0, cv.width, cv.height);
+    // Очистка экрана
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  if (gameState !== 'PLAY') return;
+    if (gameState !== 'PLAY') return;
 
-  // Сетка мира (для ощущения пространства)
-  ctx.save();
-  ctx.translate(-camera.x, -camera.y);
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = '#333';
-  
-  // Рисуем сетку
-  const startX = Math.floor(camera.x / TILE_SIZE) * TILE_SIZE;
-  const startY = Math.floor(camera.y / TILE_SIZE) * TILE_SIZE;
-  
-  for (let x = startX; x < camera.x + cv.width; x += TILE_SIZE) {
-    ctx.beginPath(); ctx.moveTo(x, camera.y); ctx.lineTo(x, camera.y + cv.height); ctx.stroke();
-  }
-  for (let y = startY; y < camera.y + cv.height; y += TILE_SIZE) {
-    ctx.beginPath(); ctx.moveTo(camera.x, y); ctx.lineTo(camera.x + cv.width, y); ctx.stroke();
-  }
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
+    
+    // Сетка мира
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#333';
+    const startX = Math.floor(camera.x / TILE_SIZE) * TILE_SIZE;
+    const startY = Math.floor(camera.y / TILE_SIZE) * TILE_SIZE;
+    
+    for (let x = startX; x < camera.x + canvas.width; x += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(x, camera.y); ctx.lineTo(x, camera.y + canvas.height); ctx.stroke();
+    }
+    for (let y = startY; y < camera.y + canvas.height; y += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(camera.x, y); ctx.lineTo(camera.x + canvas.width, y); ctx.stroke();
+    }
 
-  // Частицы
-  particles.forEach(p => {
-    ctx.fillStyle = p.color;
+    // Частицы
+    particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fill();
+    });
+
+    // Враги
+    enemies.forEach(e => {
+        if (e.dead) return;
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI*2);
+        ctx.fill();
+        
+        // Полоска здоровья врага
+        ctx.fillStyle = '#333';
+        ctx.fillRect(e.x - 10, e.y - 20, 20, 4);
+        ctx.fillStyle = '#ff4d4d';
+        ctx.fillRect(e.x - 10, e.y - 20, 20 * (e.hp/e.maxHp), 4);
+    });
+
+    // Игрок
+    ctx.fillStyle = player.color;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
-    ctx.fill();
-  });
-
-  // Враги
-  enemies.forEach(e => {
-    if (e.dead) return;
-    ctx.fillStyle = e.color;
-    ctx.beginPath();
-    ctx.arc(e.x, e.y, e.radius, 0, Math.PI*2);
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2);
     ctx.fill();
     
-    // Полоска здоровья врага (упрощенно)
-    ctx.fillStyle = '#333';
-    ctx.fillRect(e.x - 10, e.y - 20, 20, 4);
-    ctx.fillStyle = '#ff4d4d';
-    ctx.fillRect(e.x - 10, e.y - 20, 20 * (e.hp/e.maxHp), 4);
-  });
+    // Имя игрока
+    ctx.fillStyle = '#fff';
+    ctx.font = '12px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(player.name, player.x, player.y - 20);
 
-  // Игрок
-  ctx.fillStyle = player.color;
-  ctx.beginPath();
-  ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2);
-  ctx.fill();
-  
-  // Имя игрока
-  ctx.fillStyle = '#fff';
-  ctx.font = '12px Arial';
-  ctx.textAlign = 'center';
-  ctx.fillText(player.name, player.x, player.y - 20);
-
-  ctx.restore();
+    ctx.restore();
 }
 
 function loop() {
-  update();
-  draw();
-  requestAnimationFrame(loop);
+    update();
+    draw();
+    requestAnimationFrame(loop);
 }
 
-// --- Управление ---
+// --- Обработчики событий ---
 window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
@@ -436,54 +468,54 @@ window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 const joyBase = document.getElementById('joy-base');
 const joyStick = document.getElementById('joy-stick');
 
-function getAngle(x, y) {
-  return Math.atan2(y, x);
+function handleTouchStart(e) {
+    e.preventDefault();
+    const rect = joyBase.getBoundingClientRect();
+    const touch = e.touches;
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    
+    joy.x = (touch.clientX - cx) / (rect.width/2);
+    joy.y = (touch.clientY - cy) / (rect.height/2);
+    
+    const len = Math.hypot(joy.x, joy.y);
+    if (len > 1) { joy.x /= len; joy.y /= len; }
+    
+    joyStick.style.transform = `translate(${joy.x * 35}px, ${joy.y * 35}px)`;
 }
 
-joyBase.addEventListener('touchstart', e => {
-  const rect = joyBase.getBoundingClientRect();
-  const touch = e.touches;
-  const cx = rect.left + rect.width/2;
-  const cy = rect.top + rect.height/2;
-  
-  joy.x = (touch.clientX - cx) / (rect.width/2);
-  joy.y = (touch.clientY - cy) / (rect.height/2);
-  
-  // Нормализация
-  const len = Math.hypot(joy.x, joy.y);
-  if (len > 1) { joy.x /= len; joy.y /= len; }
-  
-  joyStick.style.transform = `translate(${joy.x * 35}px, ${joy.y * 35}px)`;
-}, {passive:false});
-
-joyBase.addEventListener('touchmove', e => {
-  e.preventDefault();
-  const rect = joyBase.getBoundingClientRect();
-  const touch = e.touches;
-  const cx = rect.left + rect.width/2;
-  const cy = rect.top + rect.height/2;
-  
-  joy.x = (touch.clientX - cx) / (rect.width/2);
-  joy.y = (touch.clientY - cy) / (rect.height/2);
-  
-  const len = Math.hypot(joy.x, joy.y);
-  if (len > 1) { joy.x /= len; joy.y /= len; }
-  
-  joyStick.style.transform = `translate(${joy.x * 35}px, ${joy.y * 35}px)`;
-}, {passive:false});
-
-joyBase.addEventListener('touchend', () => {
-  joy.x = 0; joy.y = 0;
-  joyStick.style.transform = 'translate(0, 0)';
-});
-
-// Инициализация размеров канваса
-function resize() {
-  cv.width = window.innerWidth;
-  cv.height = window.innerHeight;
+function handleTouchMove(e) {
+    e.preventDefault();
+    const rect = joyBase.getBoundingClientRect();
+    const touch = e.touches;
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    
+    joy.x = (touch.clientX - cx) / (rect.width/2);
+    joy.y = (touch.clientY - cy) / (rect.height/2);
+    
+    const len = Math.hypot(joy.x, joy.y);
+    if (len > 1) { joy.x /= len; joy.y /= len; }
+    
+    joyStick.style.transform = `translate(${joy.x * 35}px, ${joy.y * 35}px)`;
 }
-window.addEventListener('resize', resize);
-resize();
+
+function handleTouchEnd() {
+    joy.x = 0; joy.y = 0;
+    joyStick.style.transform = 'translate(0, 0)';
+}
+
+joyBase.addEventListener('touchstart', handleTouchStart, {passive: false});
+joyBase.addEventListener('touchmove', handleTouchMove, {passive: false});
+joyBase.addEventListener('touchend', handleTouchEnd);
+
+// Адаптация под размер окна
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
 
 </script>
 </body>
