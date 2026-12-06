@@ -40,7 +40,7 @@
     font-size:18px; text-align:center; border-radius:4px; width:min(260px,80vw); margin-bottom:20px; outline:none;
   }
   #nameInput:focus { border-color:#f0c34a; box-shadow:0 0 10px #f0c34a44; }
-  .classes { display:flex; gap:12px; margin-bottom:24px; flex-wrap:wrap; justify-content:center; }
+  .classes { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; justify-content:center; }
   .classCard {
     width:min(180px,30vw); min-width:120px; padding:12px 10px; border:2px solid #3a3450; border-radius:8px; cursor:pointer;
     background:linear-gradient(180deg,#1d1a26,#12101a); transition:.15s; text-align:center;
@@ -51,12 +51,19 @@
   .classCard .cname { color:#f0c34a; font-size:15px; margin:4px 0 2px; }
   .classCard .crace { color:#7ab0ff; font-size:11px; font-style:italic; margin-bottom:5px; }
   .classCard .cdesc { font-size:11px; color:#9c8f6e; line-height:1.4; }
+  .btnRow { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
   .goldBtn {
     background:linear-gradient(180deg,#8a6d2b,#5a4315); color:#ffe9a8; border:1px solid #c9a54a;
-    padding:12px 40px; font-size:18px; border-radius:4px; cursor:pointer; letter-spacing:2px; font-family:Georgia;
+    padding:12px 32px; font-size:18px; border-radius:4px; cursor:pointer; letter-spacing:2px; font-family:Georgia;
   }
   .goldBtn:hover { background:linear-gradient(180deg,#a8853a,#6b501c); box-shadow:0 0 12px #f0c34a55; }
   .goldBtn:disabled { opacity:.4; cursor:default; }
+  .greyBtn {
+    background:linear-gradient(180deg,#3a3450,#221d30); color:#cfc4a6; border:1px solid #5a5472;
+    padding:12px 32px; font-size:18px; border-radius:4px; cursor:pointer; letter-spacing:2px; font-family:Georgia;
+  }
+  .greyBtn:hover { color:#f0c34a; border-color:#8a7a4e; }
+  .hasSave { color:#7ab07a; font-size:12px; margin-bottom:12px; font-style:italic; }
 
   /* ---------- HUD ---------- */
   #hud { position:absolute; inset:0; pointer-events:none; z-index:10; }
@@ -231,6 +238,7 @@
   <h1>ДОЛИНА ОСКОЛКОВ</h1>
   <div class="sub">Осколки древней магии разбросаны по долине… Сумеешь собрать их все?</div>
   <input id="nameInput" maxlength="14" placeholder="Имя героя">
+  <div class="hasSave" id="hasSaveInfo" style="display:none">Найден сохранённый герой. Можно продолжить или начать заново.</div>
   <div class="classes">
     <div class="classCard sel" data-i="0">
       <canvas class="portrait" width="120" height="120"></canvas>
@@ -248,7 +256,10 @@
       <div class="cdesc">Быстрый стрелок. Меткие выстрелы на дистанции и ураган «Града стрел».</div>
     </div>
   </div>
-  <button class="goldBtn" id="startBtn" disabled>В ДОЛИНУ</button>
+  <div class="btnRow">
+    <button class="goldBtn" id="continueBtn" style="display:none">ПРОДОЛЖИТЬ</button>
+    <button class="goldBtn" id="startBtn" disabled>НОВАЯ ИГРА</button>
+  </div>
 </div>
 
 <script>
@@ -266,7 +277,7 @@ const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 if (isTouch) document.body.classList.add('touch');
 
 // ---------- Классы ----------
-// ВАЖНО: модель героя выбирается по индексу (ci): 0 — орк, 1 — эльфийка, 2 — лучник
+// Модель героя выбирается по индексу (ci): 0 — орк, 1 — эльфийка, 2 — лучник
 const CLASSES = [
   { name:'Воин',  race:'орк', icon:'⚔️', hp:140, mp:40, atk:14, def:6, spd:2.4, range:46, color:'#4a7a3a',
     abilities:[
@@ -337,8 +348,8 @@ function newPlayer(name, ci){
     str:0, agi:0, int:0,
     weapon:null, armor:null,
     inventory:[], potions:3, kills:{}, quests:{},
-    atkCd:0, buffT:0, shieldT:0, shieldAbs:0,
-    dead:false, anim:0, castT:0,
+    atkCd:0, castT:0, buffT:0, shieldT:0, shieldAbs:0,
+    dead:false, anim:0, statPoints:0,
   };
 }
 const maxHp = p => p.cls.hp + p.level*12 + p.str*6 + (p.armor?p.armor.hp||0:0);
@@ -719,7 +730,7 @@ function openDialog(){
       b.textContent = `Сдать: «${q.title}» (+${q.gold} золота, +${q.xp} опыта)`;
       b.onclick = () => {
         player.quests[q.id] = 'done'; player.gold += q.gold; gainXp(q.xp);
-        if (q.item) { const it = rollItem(player.level + 2); player.inventory.push(it); chat(`Награда: [${it.name}] (${RARITY_NAMES[it.rarity]})`, 'loot'); }
+        if (q.item) { const it = rollItem(player.level + 2); player.inventory.push(it); chat(`Награда: [${it.name}] (${RARITY_NAMES[it.rarity}])`, 'loot'); }
         chat(`Задание «${q.title}» сдано!`, 'say'); openDialog();
       };
       btns.appendChild(b);
@@ -810,8 +821,8 @@ function autoAttack(){
     target = near;
   }
   player.atkCd = 0.9;
-  if (player.cls.name === 'Маг' || player.cls.name === 'Лучник') {
-    projectiles.push({x:player.x, y:player.y, tx:target, spd:player.cls.name==='Маг'?8:11,
+  if (player.ci === 1 || player.ci === 2) {
+    projectiles.push({x:player.x, y:player.y, tx:target, spd:player.ci===1?8:11,
       dmg:atkOf(player), color:player.cls.color, name:'выстрел', from:'player'});
   } else dealDamage(target, atkOf(player), 'удар');
 }
@@ -834,22 +845,30 @@ function respawn(){
 // ---------- Сохранение ----------
 function saveGame(){
   if (!player) return;
-  localStorage.setItem('dolina_save', JSON.stringify({player:{...player, cls:player.ci}}));
+  localStorage.setItem('dolina_save', JSON.stringify({...player, cls:player.ci}));
   chat('Игра сохранена. 💾', 'sys');
 }
 function loadGame(){
   const s = localStorage.getItem('dolina_save'); if (!s) return false;
   try {
     const d = JSON.parse(s);
-    player = d.player; player.cls = CLASSES[player.ci];
+    if (typeof d.ci !== 'number' || !CLASSES[d.ci]) return false;
+    player = d; player.cls = CLASSES[d.ci];
+    player.castT = 0; player.buffT = 0; player.shieldT = 0; player.shieldAbs = 0;
+    player.dead = false;
     return true;
   } catch(e){ return false; }
+}
+function eraseSave(){
+  localStorage.removeItem('dolina_save');
+  document.getElementById('continueBtn').style.display = 'none';
+  document.getElementById('hasSaveInfo').style.display = 'none';
+  chat('Старое сохранение стёрто.', 'warn');
 }
 setInterval(saveGame, 30000);
 
 // ============================================================
-//  МОДЕЛИ ГЕРОЕВ
-//  Выбор по индексу класса: 0 — орк, 1 — эльфийка, 2 — лучник
+//  МОДЕЛИ ГЕРОЕВ — выбор строго по индексу класса (ci)
 // ============================================================
 function drawHero(g, x, y, p, scale=1){
   const bob = Math.sin(p.anim*10)*2;
@@ -863,10 +882,11 @@ function drawHero(g, x, y, p, scale=1){
   g.scale(scale*side, scale);
   if (p.dead) g.rotate(Math.PI/2);
 
-  // Диспетчер по индексу класса — надёжнее, чем по названию
-  if (p.ci === 0)       drawOrc(g, bob, legSwing, swing, p);
-  else if (p.ci === 1)  drawElf(g, bob, legSwing, swing, cast, p);
-  else                  drawHumanArcher(g, bob, legSwing, swing, p);
+  // Диспетчер: 0 — орк, 1 — эльфийка, 2 — лучник
+  const ci = (typeof p.ci === 'number') ? p.ci : 0;
+  if (ci === 0)      drawOrc(g, bob, legSwing, swing, p);
+  else if (ci === 1) drawElf(g, bob, legSwing, swing, cast, p);
+  else               drawHumanArcher(g, bob, legSwing, swing, p);
 
   g.restore();
 }
@@ -874,37 +894,30 @@ function drawHero(g, x, y, p, scale=1){
 // ---------- ОРК-ВАРВАР ----------
 function drawOrc(g, bob, leg, swing, p){
   const skin = '#5a8a3a', skinD = '#3f6628';
-  // Ноги
   g.fillStyle = '#4a3626';
   g.fillRect(-10, -8 + Math.max(0,leg)*0.6, 7, 10 - Math.max(0,leg)*0.6);
   g.fillRect(3, -8 + Math.max(0,-leg)*0.6, 7, 10 - Math.max(0,-leg)*0.6);
   g.fillStyle = '#2a2018';
   g.fillRect(-11, 0, 9, 3); g.fillRect(2, 0, 9, 3);
-  // Массивный торс
   g.fillStyle = skin;
   g.beginPath(); g.ellipse(0, -18 + bob*0.5, 15, 13, 0, 0, 7); g.fill();
   g.fillStyle = skinD;
   g.beginPath(); g.ellipse(0, -14 + bob*0.5, 8, 5, 0, 0, 7); g.fill();
-  // Пояс с пряжкой
   g.fillStyle = '#3a2c1a'; g.fillRect(-13, -10 + bob*0.5, 26, 5);
   g.fillStyle = '#e8dcb8'; g.fillRect(-2, -9.5 + bob*0.5, 4, 4);
-  // Наплечники с шипами
   g.fillStyle = '#5a4630';
   g.beginPath(); g.ellipse(-13, -27 + bob, 6, 5, -0.3, 0, 7); g.fill();
   g.beginPath(); g.ellipse(13, -27 + bob, 6, 5, 0.3, 0, 7); g.fill();
   g.fillStyle = '#c9c0a8';
   g.beginPath(); g.moveTo(-15,-30+bob); g.lineTo(-12,-36+bob); g.lineTo(-9,-30+bob); g.fill();
   g.beginPath(); g.moveTo(9,-30+bob); g.lineTo(12,-36+bob); g.lineTo(15,-30+bob); g.fill();
-  // Задняя рука
   g.fillStyle = skin;
   g.beginPath(); g.arc(-16, -20 + bob, 5, 0, 7); g.fill();
-  // Рука с топором — качается при ударе
   const armAng = -0.6 + swing*2.2;
   g.save();
   g.translate(15, -22 + bob);
   g.rotate(armAng);
   g.beginPath(); g.arc(0, 6, 5, 0, 7); g.fill();
-  // Топор
   g.strokeStyle = '#6a4a28'; g.lineWidth = 3.5;
   g.beginPath(); g.moveTo(0, 4); g.lineTo(2, -20); g.stroke();
   g.fillStyle = '#9aa4b0';
@@ -912,27 +925,22 @@ function drawOrc(g, bob, leg, swing, p){
   g.fillStyle = '#d8dee6';
   g.beginPath(); g.moveTo(4,-18); g.quadraticCurveTo(13,-21,12,-12); g.lineTo(7,-14); g.fill();
   g.restore();
-  // Голова орка
   g.fillStyle = skin;
   g.beginPath(); g.ellipse(2, -36 + bob, 10, 9, 0, 0, 7); g.fill();
   g.fillStyle = skinD;
   g.beginPath(); g.ellipse(3, -32 + bob, 8, 5, 0, 0, 7); g.fill();
-  // Клыки
   g.fillStyle = '#f0ead8';
   g.beginPath(); g.moveTo(-2,-32+bob); g.lineTo(-3.5,-27+bob); g.lineTo(-0.5,-31.5+bob); g.fill();
   g.beginPath(); g.moveTo(8,-32+bob); g.lineTo(9.5,-27+bob); g.lineTo(6.5,-31.5+bob); g.fill();
-  // Глаза и брови
   g.fillStyle = '#ffd84a';
   g.beginPath(); g.arc(-1, -38 + bob, 1.8, 0, 7); g.fill();
   g.beginPath(); g.arc(6, -38 + bob, 1.8, 0, 7); g.fill();
   g.fillStyle = '#000';
   g.fillRect(-2.5,-39.5+bob,3,1.4); g.fillRect(4.5,-39.5+bob,3,1.4);
-  // Ирокез
   g.fillStyle = '#a02a1a';
   g.beginPath(); g.moveTo(-4,-44+bob); g.quadraticCurveTo(2,-50+bob,8,-44+bob);
   g.quadraticCurveTo(4,-46+bob,-4,-42+bob); g.fill();
   g.beginPath(); g.moveTo(-5,-43+bob); g.lineTo(-8,-38+bob); g.lineTo(-3,-40+bob); g.fill();
-  // Шрам
   g.strokeStyle = skinD; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(-3,-42+bob); g.lineTo(1,-36+bob); g.stroke();
 }
@@ -940,11 +948,9 @@ function drawOrc(g, bob, leg, swing, p){
 // ---------- ЭЛЬФИЙКА-ВОЛШЕБНИЦА ----------
 function drawElf(g, bob, leg, swing, cast, p){
   const skin = '#f0d8c0', hair = '#e8e8f0';
-  // Ноги
   g.fillStyle = '#4a3a5a';
   g.fillRect(-6, -7 + Math.max(0,leg)*0.4, 5, 8);
   g.fillRect(1, -7 + Math.max(0,-leg)*0.4, 5, 8);
-  // Длинное платье
   g.fillStyle = '#5a3a8a';
   g.beginPath();
   g.moveTo(-4, -28 + bob);
@@ -954,39 +960,30 @@ function drawElf(g, bob, leg, swing, cast, p){
   g.fill();
   g.fillStyle = '#9a7ad0';
   g.fillRect(-11, -2, 22, 3);
-  // Корсет
   g.fillStyle = '#3d2660';
   g.beginPath(); g.ellipse(0, -24 + bob, 8, 7, 0, 0, 7); g.fill();
-  // Рукава
   g.fillStyle = '#6a4aa0';
   g.beginPath(); g.ellipse(-9, -22 + bob, 4.5, 6, 0.4, 0, 7); g.fill();
   g.beginPath(); g.ellipse(9, -22 + bob, 4.5, 6, -0.4, 0, 7); g.fill();
-  // Волосы за спиной
   g.fillStyle = hair;
   g.beginPath(); g.ellipse(-6, -30 + bob, 6, 12, 0.15, 0, 7); g.fill();
   g.beginPath(); g.ellipse(8, -30 + bob, 6, 12, -0.15, 0, 7); g.fill();
-  // Голова
   g.fillStyle = skin;
   g.beginPath(); g.arc(1, -38 + bob, 7.5, 0, 7); g.fill();
-  // Остроконечные уши
   g.beginPath(); g.moveTo(-5,-39+bob); g.lineTo(-13,-43+bob); g.lineTo(-5,-35+bob); g.fill();
   g.beginPath(); g.moveTo(7,-39+bob); g.lineTo(15,-43+bob); g.lineTo(7,-35+bob); g.fill();
   g.fillStyle = '#d8b8a0';
   g.beginPath(); g.moveTo(-6,-39.5+bob); g.lineTo(-11,-42+bob); g.lineTo(-6,-36.5+bob); g.fill();
-  // Чёлка
   g.fillStyle = hair;
   g.beginPath(); g.moveTo(-6,-42+bob); g.quadraticCurveTo(1,-49+bob,8,-42+bob);
   g.quadraticCurveTo(3,-45+bob,-6,-40+bob); g.fill();
-  // Глаза
   g.fillStyle = '#b45aff';
   g.beginPath(); g.arc(-1.5, -38 + bob, 1.6, 0, 7); g.fill();
   g.beginPath(); g.arc(4.5, -38 + bob, 1.6, 0, 7); g.fill();
-  // Диадема
   g.strokeStyle = '#c9a54a'; g.lineWidth = 1.5;
   g.beginPath(); g.arc(1, -42.5 + bob, 6.5, Math.PI*1.15, Math.PI*1.85); g.stroke();
   g.fillStyle = '#7ab0ff';
   g.beginPath(); g.arc(1, -47 + bob, 2, 0, 7); g.fill();
-  // Посох — поднимается при касте
   g.save();
   g.translate(10, -20 + bob);
   g.rotate(-0.3 - cast*0.7 + swing*0.5);
@@ -1002,7 +999,6 @@ function drawElf(g, bob, leg, swing, cast, p){
   g.beginPath(); g.arc(0, -23, glow, 0, 7); g.fill();
   g.globalAlpha = 1;
   g.restore();
-  // Левая рука с жестом
   g.fillStyle = skin;
   g.beginPath(); g.arc(-10 + cast*4, -18 + bob - cast*3, 3.5, 0, 7); g.fill();
 }
@@ -1010,24 +1006,19 @@ function drawElf(g, bob, leg, swing, cast, p){
 // ---------- ЧЕЛОВЕК-ЛУЧНИК ----------
 function drawHumanArcher(g, bob, leg, swing, p){
   const skin = '#e8c8a0';
-  // Ноги в сапогах
   g.fillStyle = '#4a3a2a';
   g.fillRect(-7, -8 + Math.max(0,leg)*0.6, 6, 9 - Math.max(0,leg)*0.6);
   g.fillRect(1, -8 + Math.max(0,-leg)*0.6, 6, 9 - Math.max(0,-leg)*0.6);
   g.fillStyle = '#2a2018';
   g.fillRect(-8, 0, 8, 3); g.fillRect(0, 0, 8, 3);
-  // Торс в кожаной куртке
   g.fillStyle = '#7a5a34';
   g.beginPath(); g.ellipse(0, -18 + bob*0.5, 11, 11, 0, 0, 7); g.fill();
   g.fillStyle = '#5c4226';
   g.beginPath(); g.ellipse(0, -14 + bob*0.5, 10, 6, 0, 0, 7); g.fill();
-  // Ремень крест-накрест
   g.strokeStyle = '#3a2a18'; g.lineWidth = 2.5;
   g.beginPath(); g.moveTo(-8,-25+bob); g.lineTo(7,-11+bob); g.stroke();
-  // Заднее плечо
   g.fillStyle = skin;
   g.beginPath(); g.arc(-11, -20 + bob, 4.5, 0, 7); g.fill();
-  // Колчан за спиной
   g.fillStyle = '#5a3a20';
   g.save(); g.translate(-8, -24 + bob); g.rotate(0.5);
   g.fillRect(-3, -10, 6, 14);
@@ -1038,20 +1029,15 @@ function drawHumanArcher(g, bob, leg, swing, p){
   g.beginPath(); g.moveTo(-4.5,-18); g.lineTo(-1.5,-17); g.lineTo(-3,-14); g.fill();
   g.beginPath(); g.moveTo(0.5,-18); g.lineTo(3.5,-17); g.lineTo(2,-14); g.fill();
   g.restore();
-  // Голова
   g.fillStyle = skin;
   g.beginPath(); g.arc(1, -34 + bob, 7, 0, 7); g.fill();
-  // Волосы
   g.fillStyle = '#4a3020';
   g.beginPath(); g.arc(1, -36 + bob, 7.2, Math.PI*0.95, Math.PI*2.05); g.fill();
-  // Глаза
   g.fillStyle = '#3a6a2a';
   g.beginPath(); g.arc(-1.5, -34 + bob, 1.4, 0, 7); g.fill();
   g.beginPath(); g.arc(4.5, -34 + bob, 1.4, 0, 7); g.fill();
-  // Шрам на щеке
   g.strokeStyle = '#a8886a'; g.lineWidth = 1;
   g.beginPath(); g.moveTo(4,-32+bob); g.lineTo(6,-29+bob); g.stroke();
-  // Лук — натягивается при выстреле
   g.save();
   g.translate(12, -19 + bob);
   g.fillStyle = skin;
@@ -1301,7 +1287,7 @@ function drawPlayer(){
   ctx.fillStyle = '#5dd35d'; ctx.fillRect(player.x-20, player.y-48, 40*Math.max(0,player.hp/maxHp(player)), 4);
 }
 
-// Портреты на экране выбора класса — строго по индексу карточки
+// Портреты — строго по индексу карточки
 function drawPortraits(){
   document.querySelectorAll('.classCard').forEach(card => {
     const ci = +card.dataset.i;
@@ -1582,33 +1568,56 @@ let selClass = 0;
 document.querySelectorAll('.classCard').forEach(c => c.onclick = () => {
   document.querySelectorAll('.classCard').forEach(x => x.classList.remove('sel'));
   c.classList.add('sel'); selClass = +c.dataset.i;
+  drawPortraits();
 });
 document.getElementById('nameInput').addEventListener('input', e => {
   document.getElementById('startBtn').disabled = e.target.value.trim().length < 2;
 });
+
+// Если есть сейв — показываем кнопку «Продолжить»
+if (localStorage.getItem('dolina_save')) {
+  document.getElementById('continueBtn').style.display = 'inline-block';
+  document.getElementById('hasSaveInfo').style.display = 'block';
+}
+
+function beginGame(){
+  document.getElementById('login').style.display = 'none';
+  populate(); buildHotbar(); renderInventory(); renderQuests();
+}
+function showControls(){
+  if (isTouch) {
+    chat('📱 Левая половина экрана — джойстик движения.', 'sys');
+    chat('Тап по врагу — цель и атака (бьёшь автоматически).', 'sys');
+    chat('Кнопки справа: 🎯 ближайший враг, умения, 🧪 зелье.', 'sys');
+  } else {
+    chat('WASD — движение · ЛКМ по врагу — цель и атака · 1-3 — умения', 'sys');
+    chat('Q — зелье · I — инвентарь · J — задания · Пробел — атака', 'sys');
+  }
+  chat('Поговори со Старейшиной (синяя метка на радаре), чтобы взять первое задание.', 'warn');
+}
+
+// «Продолжить» — загрузка сейва
+document.getElementById('continueBtn').onclick = () => {
+  if (loadGame()) {
+    beginGame();
+    chat(`С возвращением, ${player.name}! Прогресс загружен.`, 'say');
+    chat(`Твой герой: ${player.cls.name} (${player.cls.race}).`, 'say');
+    showControls();
+  } else {
+    chat('Сейв повреждён — начни новую игру.', 'warn');
+  }
+};
+
+// «Новая игра» — сброс сейва и честный выбор класса
 document.getElementById('startBtn').onclick = () => {
   const name = document.getElementById('nameInput').value.trim() || 'Герой';
-  if (loadGame()) {
-    document.getElementById('login').style.display = 'none';
-    populate(); buildHotbar(); renderInventory(); renderQuests();
-    chat(`С возвращением, ${player.name}! Прогресс загружен.`, 'say');
-  } else {
-    player = newPlayer(name, selClass);
-    player.statPoints = 0;
-    document.getElementById('login').style.display = 'none';
-    populate(); buildHotbar();
-    chat(`Добро пожаловать в Долину Осколков, ${name}!`, 'say');
-    chat(`Твой герой: ${player.cls.name} (${player.cls.race}).`, 'say');
-    if (isTouch) {
-      chat('📱 Левая половина экрана — джойстик движения.', 'sys');
-      chat('Тап по врагу — цель и атака (бьёшь автоматически).', 'sys');
-      chat('Кнопки справа: 🎯 ближайший враг, умения, 🧪 зелье.', 'sys');
-    } else {
-      chat('WASD — движение · ЛКМ по врагу — цель и атака · 1-3 — умения', 'sys');
-      chat('Q — зелье · I — инвентарь · J — задания · Пробел — атака', 'sys');
-    }
-    chat('Поговори со Старейшиной (синяя метка на радаре), чтобы взять первое задание.', 'warn');
-  }
+  localStorage.removeItem('dolina_save');   // старый прогресс уходит в прошлое
+  enemies = []; projectiles = []; loots = [];
+  player = newPlayer(name, selClass);
+  beginGame();
+  chat(`Добро пожаловать в Долину Осколков, ${name}!`, 'say');
+  chat(`Твой герой: ${player.cls.name} (${player.cls.race}).`, 'say');
+  showControls();
 };
 drawPortraits();
 </script>
